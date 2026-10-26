@@ -1,0 +1,364 @@
+// =============================================================================
+// GiftMe: proof of concept
+// =============================================================================
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {
+  getAuth,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signInAnonymously,
+  signOut,
+  EmailAuthProvider,
+  linkWithCredential,
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {
+  getFirestore,
+  collection,
+  doc,
+  addDoc,
+  deleteDoc,
+  query,
+  where,
+  orderBy,
+  onSnapshot,
+  serverTimestamp,
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { firebaseConfig } from "./firebase-config.js";
+
+// ---- tiny helpers -----------------------------------------------------------
+const $ = (id) => document.getElementById(id);
+const show = (el, visible = true) => el.classList.toggle("hidden", !visible);
+
+// ---- stop early if Firebase hasn't been configured yet ----------------------
+if (firebaseConfig.apiKey.startsWith("PASTE")) {
+  show($("setupBanner"));
+  throw new Error("Firebase config not filled in yet (docs/firebase-config.js)");
+}
+
+// ---- connect to Firebase ----------------------------------------------------
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+// ---- page state -------------------------------------------------------------
+// Which wishlist is the URL pointing at?   https://site/?list=abc123  ->  "abc123"
+const listId = new URLSearchParams(location.search).get("list");
+
+let currentUser = null;   // Firebase user object, or null if signed out
+let upgradeMode = false;  // true while a guest is converting to a real account
+let unsubscribers = [];   // functions that stop our live listeners
+
+function stopListening() {
+  unsubscribers.forEach((stop) => stop());
+  unsubscribers = [];
+}
+
+// =============================================================================
+// ROUTER: decides which view to show. Runs at startup and after any change in
+// who is signed in.
+// =============================================================================
+function render() {
+  stopListening();
+  currentUser = auth.currentUser;
+
+  show($("authView"), false);
+  show($("homeView"), false);
+  show($("listView"), false);
+  show($("listError"), false);
+  renderHeader();
+
+  if (upgradeMode || (!listId && !currentUser)) {
+    showAuthView();
+  } else if (listId) {
+    showListView();   // works even when signed out: anyone with the link can view
+  } else {
+    showHomeView();
+  }
+}
+
+function renderHeader() {
+  const signedIn = !!currentUser;
+  const isGuest = signedIn && currentUser.isAnonymous;
+  show($("userbar"), signedIn);
+  show($("upgradeBtn"), isGuest && !upgradeMode);
+  show($("signInLink"), !signedIn && !!listId);   // viewers of a shared link
+  $("userLabel").textContent = isGuest ? "Guest" : currentUser?.email ?? "";
+}
+
+// Firebase reacts to sign-in state changes by calling this function. It also
+// fires once at startup, after Firebase has restored any previous session.
+onAuthStateChanged(auth, () => render());
+
+// =============================================================================
+// VIEW 1: SIGN IN / SIGN UP / GUEST
+// =============================================================================
+function showAuthView() {
+  show($("authView"));
+  show($("signInBtn"), !upgradeMode);
+  show($("guestArea"), !upgradeMode);
+  show($("cancelUpgradeBtn"), upgradeMode);
+  $("authTitle").textContent = upgradeMode ? "Save your wishlists" : "Welcome to GiftMe";
+  $("authSubtitle").textContent = upgradeMode
+    ? "Create an account so your guest wishlists aren't lost."
+    : "Make wishlists and share them with a link.";
+  setAuthError("");
+}
+
+function setAuthError(message) {
+  $("authError").textContent = message;
+  show($("authError"), message !== "");
+}
+
+function friendlyAuthError(err) {
+  switch (err.code) {
+    case "auth/invalid-credential":
+    case "auth/wrong-password":
+    case "auth/user-not-found":
+      return "Wrong email or password.";
+    case "auth/email-already-in-use":
+    case "auth/credential-already-in-use":
+      return "An account with that email already exists. Try signing in instead.";
+    case "auth/weak-password":
+      return "Password must be at least 6 characters.";
+    case "auth/invalid-email":
+      return "That doesn't look like a valid email address.";
+    case "auth/operation-not-allowed":
+    case "auth/admin-restricted-operation":
+      return "That sign-in method isn't turned on yet. In the Firebase console go to Authentication > Sign-in method and enable it.";
+    case "auth/network-request-failed":
+      return "Network error. Check your connection and try again.";
+    case "auth/unauthorized-domain":
+      return "This website's address isn't authorized. In the Firebase console go to Authentication > Settings > Authorized domains and add it.";
+    default:
+      return err.message;
+  }
+}
+
+async function handleEmailAuth(mode) {
+  if (!$("authForm").reportValidity()) return;   // browser checks required fields
+  const email = $("email").value.trim();
+  const password = $("password").value;
+  setAuthError("");
+
+  try {
+    if (mode === "signin") {
+      await signInWithEmailAndPassword(auth, email, password);
+    } else if (auth.currentUser?.isAnonymous) {
+      // A guest is creating an account: ATTACH the email/password to the existing
+      // guest user. Same user id, so their wishlists carry over.
+      const credential = EmailAuthProvider.credential(email, password);
+      await linkWithCredential(auth.currentUser, credential);
+      upgradeMode = false;
+      render();   // linking doesn't trigger onAuthStateChanged, so redraw by hand
+    } else {
+      await createUserWithEmailAndPassword(auth, email, password);
+    }
+    $("password").value = "";
+  } catch (err) {
+    setAuthError(friendlyAuthError(err));
+  }
+}
+
+$("authForm").addEventListener("submit", (e) => {
+  e.preventDefault();                 // stop the browser reloading the page
+  handleEmailAuth("signin");
+});
+$("signUpBtn").addEventListener("click", () => handleEmailAuth("signup"));
+
+$("guestBtn").addEventListener("click", async () => {
+  setAuthError("");
+  try {
+    await signInAnonymously(auth);
+  } catch (err) {
+    setAuthError(friendlyAuthError(err));
+  }
+});
+
+$("upgradeBtn").addEventListener("click", () => {
+  upgradeMode = true;
+  render();
+});
+$("cancelUpgradeBtn").addEventListener("click", () => {
+  upgradeMode = false;
+  render();
+});
+
+$("signOutBtn").addEventListener("click", async () => {
+  if (currentUser?.isAnonymous &&
+      !confirm("Guests who sign out lose access to their wishlists. Sign out anyway?")) {
+    return;
+  }
+  upgradeMode = false;
+  await signOut(auth);   // triggers onAuthStateChanged -> render()
+});
+
+// =============================================================================
+// VIEW 2: HOME (my wishlists + create a wishlist)
+// =============================================================================
+function showHomeView() {
+  show($("homeView"));
+
+  // Only lists I own. (firestore.rules refuses queries that aren't filtered like this.)
+  const myListsQuery = query(
+    collection(db, "lists"),
+    where("ownerId", "==", currentUser.uid)
+  );
+
+  const stop = onSnapshot(
+    myListsQuery,
+    (snapshot) => {
+      // createdAt is briefly null for a list we just created (the server hasn't
+      // stamped it yet), so treat "null" as "right now".
+      const millis = (list) => list.createdAt?.toMillis() ?? Date.now();
+      const lists = snapshot.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => millis(b) - millis(a));   // newest first
+
+      const ul = $("myLists");
+      ul.replaceChildren();   // clear old rows
+      lists.forEach((list) => {
+        const li = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = `?list=${list.id}`;
+        link.textContent = list.title;   // textContent (not innerHTML) = safe from HTML injection
+        li.append(link);
+        ul.append(li);
+      });
+      show($("noLists"), lists.length === 0);
+    },
+    (err) => showError("Couldn't load your wishlists: " + err.message)
+  );
+  unsubscribers.push(stop);
+}
+
+$("newListForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const title = $("newListTitle").value.trim();
+  if (!title || !currentUser) return;
+  try {
+    const ref = await addDoc(collection(db, "lists"), {
+      ownerId: currentUser.uid,
+      title,
+      createdAt: serverTimestamp(),
+    });
+    location.href = `?list=${ref.id}`;   // jump straight into the new list
+  } catch (err) {
+    showError("Couldn't create the wishlist: " + err.message);
+  }
+});
+
+// =============================================================================
+// VIEW 3: ONE WISHLIST (owner can edit; everyone else is read-only)
+// =============================================================================
+function showListView() {
+  show($("listView"));
+
+  let isOwner = false;
+  let items = [];   // latest items from Firestore, as { id, text }
+
+  // Redraws the item list. Called whenever the items OR the owner status change.
+  function paintItems() {
+    const ul = $("items");
+    ul.replaceChildren();
+    items.forEach((item) => {
+      const li = document.createElement("li");
+      const text = document.createElement("span");
+      text.textContent = item.text;
+      li.append(text);
+
+      if (isOwner) {
+        const del = document.createElement("button");
+        del.className = "del";
+        del.textContent = "Remove";
+        del.addEventListener("click", () =>
+          deleteDoc(doc(db, "lists", listId, "items", item.id)).catch((err) =>
+            showError("Couldn't remove that item: " + err.message)
+          )
+        );
+        li.append(del);
+      }
+      ul.append(li);
+    });
+    show($("noItems"), items.length === 0);
+  }
+
+  // Listener 1: the wishlist document itself (title, owner)
+  const stopList = onSnapshot(
+    doc(db, "lists", listId),
+    (snap) => {
+      if (!snap.exists()) {
+        $("listTitle").textContent = "Wishlist not found";
+        $("listOwnerNote").textContent = "This link may be wrong, or the list was removed.";
+        show($("shareBox"), false);
+        show($("newItemForm"), false);
+        show($("noItems"), false);
+        return;
+      }
+      const data = snap.data();
+      isOwner = !!currentUser && data.ownerId === currentUser.uid;
+
+      $("listTitle").textContent = data.title;
+      document.title = `${data.title} · GiftMe`;
+      $("listOwnerNote").textContent = isOwner
+        ? "This is your wishlist."
+        : "You're viewing a shared wishlist (read-only).";
+
+      // location.origin + location.pathname = this page's address without ?query
+      $("shareLink").value = `${location.origin}${location.pathname}?list=${listId}`;
+      show($("shareBox"), isOwner);
+      show($("newItemForm"), isOwner);
+      show($("backLink"), !!currentUser);
+      paintItems();
+    },
+    (err) => showError("Couldn't load this wishlist: " + err.message)
+  );
+
+  // Listener 2: the items inside it, oldest first
+  const stopItems = onSnapshot(
+    query(collection(db, "lists", listId, "items"), orderBy("createdAt")),
+    (snapshot) => {
+      items = snapshot.docs.map((d) => ({ id: d.id, text: d.data().text }));
+      paintItems();
+    },
+    (err) => showError("Couldn't load the items: " + err.message)
+  );
+
+  unsubscribers.push(stopList, stopItems);
+}
+
+$("newItemForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const input = $("newItemText");
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+  try {
+    await addDoc(collection(db, "lists", listId, "items"), {
+      text,
+      createdAt: serverTimestamp(),
+    });
+  } catch (err) {
+    input.value = text;   // give the text back so it isn't lost
+    showError("Couldn't add that item: " + err.message);
+  }
+});
+
+$("copyBtn").addEventListener("click", async () => {
+  const link = $("shareLink").value;
+  try {
+    await navigator.clipboard.writeText(link);
+  } catch {
+    $("shareLink").select();        // fallback: highlight it so the user can press Ctrl+C
+    document.execCommand("copy");
+  }
+  $("copyBtn").textContent = "Copied!";
+  setTimeout(() => ($("copyBtn").textContent = "Copy link"), 1500);
+});
+
+// ---- shared error display ---------------------------------------------------
+function showError(message) {
+  $("listError").textContent = message;
+  show($("listError"));
+}

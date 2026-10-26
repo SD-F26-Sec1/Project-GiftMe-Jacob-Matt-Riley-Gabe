@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GiftMe</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <a class="logo" href="./">🎁 GiftMe</a>
+    <div id="userbar" class="userbar hidden">
+      <span id="userLabel"></span>
+      <button id="upgradeBtn" class="link-btn hidden">Create account</button>
+      <button id="signOutBtn" class="link-btn">Sign out</button>
+    </div>
+    <a id="signInLink" class="link-btn hidden" href="./">Sign in</a>
+  </header>
+
+  <main>
+
+    <!-- Shown if firebase-config.js has not been filled in yet -->
+    <section id="setupBanner" class="card warn hidden">
+      <h2>Almost there: Firebase isn't connected yet</h2>
+      <p>Open <code>docs/firebase-config.js</code> and paste in the values from your
+      Firebase project (README, step 1.4). Then refresh this page.</p>
+    </section>
+
+    <!-- VIEW 1: sign in / sign up / guest -->
+    <section id="authView" class="card hidden">
+      <h2 id="authTitle">Welcome to GiftMe</h2>
+      <p class="muted" id="authSubtitle">Make wishlists and share them with a link.</p>
+
+      <form id="authForm">
+        <label>Email
+          <input id="email" type="email" autocomplete="email" required />
+        </label>
+        <label>Password
+          <input id="password" type="password" autocomplete="current-password"
+                 minlength="6" required />
+        </label>
+        <div class="row">
+          <button type="submit" id="signInBtn">Sign in</button>
+          <button type="button" id="signUpBtn" class="secondary">Create account</button>
+        </div>
+      </form>
+
+      <div id="guestArea">
+        <div class="divider"><span>or</span></div>
+        <button type="button" id="guestBtn" class="secondary full">Continue as guest</button>
+      </div>
+      <button type="button" id="cancelUpgradeBtn" class="link-btn hidden">Cancel</button>
+
+      <p id="authError" class="error hidden"></p>
+    </section>
+
+    <!-- VIEW 2: home = my lists + create list -->
+    <section id="homeView" class="hidden">
+      <div class="card">
+        <h2>Create a wishlist</h2>
+        <form id="newListForm" class="row">
+          <input id="newListTitle" type="text" maxlength="100"
+                 placeholder="e.g. Birthday 2026" required />
+          <button type="submit">Create</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>My wishlists</h2>
+        <p id="noLists" class="muted hidden">You don't have any wishlists yet. Create one above!</p>
+        <ul id="myLists" class="plain-list"></ul>
+      </div>
+    </section>
+
+    <!-- VIEW 3: one wishlist (owner can edit, everyone else read-only) -->
+    <section id="listView" class="hidden">
+      <div class="card">
+        <a href="./" id="backLink" class="muted small">← My wishlists</a>
+        <h2 id="listTitle">…</h2>
+        <p id="listOwnerNote" class="muted small"></p>
+
+        <div id="shareBox" class="share hidden">
+          <label>Share this wishlist
+            <div class="row">
+              <input id="shareLink" type="text" readonly />
+              <button id="copyBtn" type="button" class="secondary">Copy link</button>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Items</h3>
+        <form id="newItemForm" class="row hidden">
+          <input id="newItemText" type="text" maxlength="200"
+                 placeholder="Add something to the list…" required />
+          <button type="submit">Add</button>
+        </form>
+        <p id="noItems" class="muted hidden">Nothing here yet.</p>
+        <ul id="items" class="plain-list"></ul>
+      </div>
+    </section>
+
+    <p id="listError" class="error hidden"></p>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
