@@ -1,0 +1,48 @@
+rules_version = '2';
+
+// These rules run on Google's servers and are what actually protect the data.
+// (Anyone can open your site and read your JavaScript, so the browser can
+// never be trusted to enforce permissions.)
+//
+// Summary:
+//   - Anyone who has a wishlist's link can READ that list and its items.
+//   - Only the signed-in owner (guests count, they have a real user id) can
+//     create lists, and can edit or delete their own list and its items.
+//   - Nobody can browse ALL lists; you can only query lists you own.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /lists/{listId} {
+
+      // "get" = open one list by id (what a shared link does)
+      allow get: if true;
+
+      // "list" = run a query. Only allowed for queries filtered to your own lists.
+      allow list: if request.auth != null
+                  && resource.data.ownerId == request.auth.uid;
+
+      allow create: if request.auth != null
+                    && request.resource.data.ownerId == request.auth.uid
+                    && request.resource.data.title is string
+                    && request.resource.data.title.size() > 0
+                    && request.resource.data.title.size() <= 100;
+
+      allow update, delete: if request.auth != null
+                            && resource.data.ownerId == request.auth.uid;
+
+      match /items/{itemId} {
+        allow read: if true;
+
+        allow create: if request.auth != null
+                      && get(/databases/$(database)/documents/lists/$(listId)).data.ownerId == request.auth.uid
+                      && request.resource.data.text is string
+                      && request.resource.data.text.size() > 0
+                      && request.resource.data.text.size() <= 200;
+
+        allow update, delete: if request.auth != null
+                      && get(/databases/$(database)/documents/lists/$(listId)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}
