@@ -14,7 +14,7 @@ Firebase now shows a code block containing `const firebaseConfig = { apiKey: "..
 **1.4 Turn on sign-in methods**
 Left menu → **Build → Authentication → Get started → Sign-in method** tab.
 - Click **Email/Password**, switch on the first toggle (not "Email link"), **Save**.
-- Click **Add new provider → Anonymous**, enable it, **Save**. (This is the "guest" button.)
+- Click **Add new provider → Anonymous**, enable it, Check "Enable Auto clean-up" **Save**. (This is the "guest" button.)
 
 **1.5 Create the database**
 Left menu → **Build → Firestore Database → Create database**.
