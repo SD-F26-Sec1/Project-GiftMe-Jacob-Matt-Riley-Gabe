@@ -48,6 +48,7 @@ const listId = new URLSearchParams(location.search).get("list");
 
 let currentUser = null;   // Firebase user object, or null if signed out
 let upgradeMode = false;  // true while a guest is converting to a real account
+let authMode = "signin";
 let unsubscribers = [];   // functions that stop our live listeners
 
 function stopListening() {
@@ -95,14 +96,25 @@ onAuthStateChanged(auth, () => render());
 // VIEW 1: SIGN IN / SIGN UP / GUEST
 // =============================================================================
 function showAuthView() {
+  const isSigningUp = upgradeMode || authMode === "signup";
   show($("authView"));
-  show($("signInBtn"), !upgradeMode);
-  show($("guestArea"), !upgradeMode);
+  show($("confirmPasswordField"), isSigningUp);
+  show($("authModePrompt"), !upgradeMode);
+  show($("guestArea"), !upgradeMode && !isSigningUp);
   show($("cancelUpgradeBtn"), upgradeMode);
-  $("authTitle").textContent = upgradeMode ? "Save your wishlists" : "Welcome to GiftMe";
+  $("confirmPassword").required = isSigningUp;
+  $("password").autocomplete = isSigningUp ? "new-password" : "current-password";
+  $("signInBtn").textContent = isSigningUp ? "Create account" : "Sign in";
+  $("authTitle").textContent = upgradeMode
+    ? "Save your wishlists"
+    : isSigningUp ? "Create your account" : "Welcome to GiftMe";
   $("authSubtitle").textContent = upgradeMode
     ? "Create an account so your guest wishlists aren't lost."
     : "Make wishlists and share them with a link.";
+  $("authModeBtn").textContent = isSigningUp ? "Sign in" : "Create account";
+  $("authModePromptText").textContent = isSigningUp
+    ? "Already have an account? "
+    : "New to GiftMe? ";
   setAuthError("");
 }
 
@@ -138,9 +150,15 @@ function friendlyAuthError(err) {
 
 async function handleEmailAuth(mode) {
   if (!$("authForm").reportValidity()) return;   // browser checks required fields
+
   const email = $("email").value.trim();
   const password = $("password").value;
   setAuthError("");
+
+  if (mode === "signup" && password !== $("confirmPassword").value) {
+    setAuthError("Passwords do not match.");
+    return;
+  }
 
   try {
     if (mode === "signin") {
@@ -156,6 +174,7 @@ async function handleEmailAuth(mode) {
       await createUserWithEmailAndPassword(auth, email, password);
     }
     $("password").value = "";
+    $("confirmPassword").value = "";
   } catch (err) {
     setAuthError(friendlyAuthError(err));
   }
@@ -163,9 +182,13 @@ async function handleEmailAuth(mode) {
 
 $("authForm").addEventListener("submit", (e) => {
   e.preventDefault();                 // stop the browser reloading the page
-  handleEmailAuth("signin");
+  handleEmailAuth(upgradeMode ? "signup" : authMode);
 });
-$("signUpBtn").addEventListener("click", () => handleEmailAuth("signup"));
+$("authModeBtn").addEventListener("click", () => {
+  authMode = authMode === "signin" ? "signup" : "signin";
+  setAuthError("");
+  showAuthView();
+});
 
 $("guestBtn").addEventListener("click", async () => {
   setAuthError("");
@@ -182,6 +205,7 @@ $("upgradeBtn").addEventListener("click", () => {
 });
 $("cancelUpgradeBtn").addEventListener("click", () => {
   upgradeMode = false;
+  authMode = "signin";
   render();
 });
 
@@ -191,6 +215,7 @@ $("signOutBtn").addEventListener("click", async () => {
     return;
   }
   upgradeMode = false;
+  authMode = "signin";
   await signOut(auth);   // triggers onAuthStateChanged -> render()
 });
 
