@@ -1,3 +1,5 @@
+Access the website here!: https://giftme-e0ef0.web.app
+
 ## Step 1: One-time Firebase setup (about 15 minutes, free)
 
 Firebase's website changes its wording from time to time, so expect small differences.
