@@ -9,6 +9,8 @@ A working demo of the core GiftMe flow:
 
 **Stack:** plain HTML/CSS/JavaScript in the browser, with **Firebase** (Google's hosted backend) providing sign-in and the database.
 
+Access the website here!: https://giftme-e0ef0.web.app
+
 ```
 giftme/
 ├── docs/                  ← the entire website (static files)
