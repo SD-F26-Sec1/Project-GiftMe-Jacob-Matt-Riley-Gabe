@@ -40,12 +40,19 @@
           <input id="password" type="password" autocomplete="current-password"
                  minlength="6" required />
         </label>
+        <label id="confirmPasswordField" class="hidden">Confirm password
+          <input id="confirmPassword" type="password"
+                 autocomplete="new-password" minlength="6" />
+        </label>
         <div class="row">
           <button type="submit" id="signInBtn">Sign in</button>
-          <button type="button" id="signUpBtn" class="secondary">Create account</button>
         </div>
       </form>
 
+      <p id="authModePrompt" class="muted small">
+        <span id="authModePromptText">New to GiftMe? </span>
+        <button type="button" id="authModeBtn" class="link-btn">Create account</button>
+      </p>
       <div id="guestArea">
         <div class="divider"><span>or</span></div>
         <button type="button" id="guestBtn" class="secondary full">Continue as guest</button>
