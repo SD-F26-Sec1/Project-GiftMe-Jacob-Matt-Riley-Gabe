@@ -1,14 +1,14 @@
-rules_version = '2';
-
 // These rules run on Google's servers and are what actually protect the data.
-// (Anyone can open your site and read your JavaScript, so the browser can
-// never be trusted to enforce permissions.)
+// Anyone can open your site and read the JavaScript, so the browser cannot
+// be used to enforce permissions.
 //
 // Summary:
 //   - Anyone who has a wishlist's link can READ that list and its items.
 //   - Only the signed-in owner (guests count, they have a real user id) can
 //     create lists, and can edit or delete their own list and its items.
 //   - Nobody can browse ALL lists; you can only query lists you own.
+
+rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {

@@ -1,10 +1,9 @@
-// ---------------------------------------------------------------------------
-// FIREBASE CONFIG  (you fill this in once, in README step 1.4)
+// FIREBASE CONFIG  (you fill this in once, in step 1.4)
 //
-// These values are NOT secrets. Every Firebase website exposes them in its
-// page source. What actually protects your data is firestore.rules, not
-// hiding this file.
-// ---------------------------------------------------------------------------
+// These values are not secret. Every Firebase website exposes them in its
+// page source. What actually protects the data is firestore.rules.
+//
+// Additional libraries:
 // https://firebase.google.com/docs/web/setup#available-libraries
 
 // Your web app's Firebase configuration

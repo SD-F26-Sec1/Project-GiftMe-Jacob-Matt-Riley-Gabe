@@ -1,6 +1,4 @@
-# GiftMe: proof of concept
-
-A working demo of the core GiftMe flow:
+# GiftMe core flow:
 
 1. Sign in with email and password, **or** continue as a guest
 2. Create an empty wishlist
