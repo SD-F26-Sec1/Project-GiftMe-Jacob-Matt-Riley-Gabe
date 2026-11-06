@@ -76,7 +76,7 @@ function render() {
     console.log(currentUser.userId);
     if (currentUser.uid == userId) showProfileView(); 
     else showHomeView(); //Only show user page if that user is logged in.
-    
+
   } else {
     showHomeView();
   }
@@ -365,7 +365,7 @@ function showListView() {
 function showProfileView() {
   show($("profileView"));
 
-  $("userEmail").textContent = currentUser.email;
+  $("profileUserEmail").textContent = currentUser.email;
 }
 
 $("newItemForm").addEventListener("submit", async (e) => {

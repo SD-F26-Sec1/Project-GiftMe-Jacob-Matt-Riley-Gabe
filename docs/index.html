@@ -114,21 +114,29 @@
     <!-- VIEW 4: Profile Page -->
      <section id="profileView" class="hidden">
       <div class="card">
-        <h2 id="userEmail"></h2>
+
+        <h2 id="profileUserEmail"></h2>
 
         <form id="changePasswordForm">
-        <label>Password
-          <input id="password" type="password" autocomplete="current-password"
-                 minlength="6" required />
-        </label>
-        <label id="confirmPasswordField" class="hidden">Confirm password
-          <input id="confirmPassword" type="password"
-                 autocomplete="new-password" minlength="6" />
-        </label>
-        <div class="row">
-          <button type="submit" id="signInBtn">Change Password/button>
-        </div>
-      </form>
+          
+          <label>Old Password
+            <input id="oldPassword" type="password" autocomplete="current-password" minlength="6" required/>
+          </label>
+          <label>New Password
+            <input id="newPassword" type="password" autocomplete="new-password"
+                  minlength="6" required />
+          </label>
+          <label id="confirmNewPasswordField">Confirm New Password
+            <input id="confirmNewPassword" type="password"
+                  autocomplete="new-password" minlength="6" />
+          </label>
+          <div class="row">
+            <button type="submit" id="changePasswordBtn">Change Password</button>
+          </div>
+        </form>
+
+      <p id="changePasswordError" class="error hidden"></p>
+
       </div>
      </section>
 
