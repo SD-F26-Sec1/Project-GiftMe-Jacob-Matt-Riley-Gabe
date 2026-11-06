@@ -81,7 +81,7 @@ function renderHeader() {
   show($("userbar"), signedIn);
   show($("upgradeBtn"), isGuest && !upgradeMode);
   show($("signInLink"), !signedIn && !!listId);   // viewers of a shared link
-  $("userLabel").textContent = isGuest ? "Guest" : currentUser?.email ?? "";
+  $("userLink").textContent = isGuest ? "Guest" : currentUser?.email ?? "";
 }
 
 // Firebase reacts to sign-in state changes by calling this function. It also
@@ -347,6 +347,13 @@ function showListView() {
   );
 
   unsubscribers.push(stopList, stopItems);
+}
+
+// =============================================================================
+// VIEW 4: PROFILE PAGE
+// =============================================================================
+function showProfileView() {
+  show($("profileView"));
 }
 
 $("newItemForm").addEventListener("submit", async (e) => {
