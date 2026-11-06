@@ -8,6 +8,8 @@ import {
   signOut,
   EmailAuthProvider,
   linkWithCredential,
+  reauthenticateWithCredential,
+  updatePassword
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   getFirestore,
@@ -73,7 +75,6 @@ function render() {
   } else if (listId) {
     showListView();   // works even when signed out: anyone with the link can view
   } else if (userId){
-    console.log(currentUser.userId);
     if (currentUser.uid == userId) showProfileView(); 
     else showHomeView(); //Only show user page if that user is logged in.
 
@@ -363,6 +364,12 @@ function showListView() {
 // VIEW 4: PROFILE PAGE
 // =============================================================================
 function showProfileView() {
+
+  if (currentUser.isAnonymous){
+    showHomeView();
+    return;
+  }
+
   show($("profileView"));
 
   $("profileUserEmail").textContent = currentUser.email;
@@ -397,6 +404,43 @@ $("copyBtn").addEventListener("click", async () => {
   setTimeout(() => ($("copyBtn").textContent = "Copy link"), 1500);
 });
 
+$("changePasswordForm").addEventListener("submit", async (e) => {
+  e.preventDefault();                 // stop the browser reloading the page
+
+  //Hide labels
+  show($("changePasswordError"), false);
+  show($("changePasswordSuccess"), false);
+
+  const oldPassword = $("oldPassword").value;
+  const newPassword = $("newPassword").value;
+  const confirmNewPassword = $("confirmNewPassword").value;
+
+  if (newPassword !== confirmNewPassword){
+    $("changePasswordError").textContent = "Passwords do not match";
+    show($("changePasswordError"));
+    return;
+  }
+
+  const credential = EmailAuthProvider.credential(currentUser.email, oldPassword);
+  try{
+    await reauthenticateWithCredential(currentUser, credential);
+    // User re-authenticated.
+    await updatePassword(currentUser, newPassword);
+    show($("changePasswordSuccess"));
+
+    //Clear fields
+
+    $("oldPassword").value = "";
+    $("newPassword").value = "";
+    $("confirmNewPassword").value = "";
+  } catch(error){
+    let errMessage = friendlyAuthError(error);
+    if (error.code == "auth/wrong-password") errMessage = "Your current password is incorrect.";
+    $("changePasswordError").textContent = errMessage;
+    show($("changePasswordError"));
+  }
+  
+});
 // ---- shared error display ---------------------------------------------------
 function showError(message) {
   $("listError").textContent = message;
