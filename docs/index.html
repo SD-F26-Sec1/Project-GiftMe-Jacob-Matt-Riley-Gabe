@@ -114,7 +114,21 @@
     <!-- VIEW 4: Profile Page -->
      <section id="profileView" class="hidden">
       <div class="card">
+        <h2 id="userEmail"></h2>
 
+        <form id="changePasswordForm">
+        <label>Password
+          <input id="password" type="password" autocomplete="current-password"
+                 minlength="6" required />
+        </label>
+        <label id="confirmPasswordField" class="hidden">Confirm password
+          <input id="confirmPassword" type="password"
+                 autocomplete="new-password" minlength="6" />
+        </label>
+        <div class="row">
+          <button type="submit" id="signInBtn">Change Password/button>
+        </div>
+      </form>
       </div>
      </section>
 

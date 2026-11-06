@@ -41,6 +41,7 @@ const db = getFirestore(app);
 // ---- page state -------------------------------------------------------------
 // Which wishlist is the URL pointing at?   https://site/?list=abc123  ->  "abc123"
 const listId = new URLSearchParams(location.search).get("list");
+const userId = new URLSearchParams(location.search).get("uid");
 
 let currentUser = null;   // Firebase user object, or null if signed out
 let upgradeMode = false;  // true while a guest is converting to a real account
@@ -64,12 +65,18 @@ function render() {
   show($("homeView"), false);
   show($("listView"), false);
   show($("listError"), false);
+  show($("profileView"), false);
   renderHeader();
 
   if (upgradeMode || (!listId && !currentUser)) {
     showAuthView();
   } else if (listId) {
     showListView();   // works even when signed out: anyone with the link can view
+  } else if (userId){
+    console.log(currentUser.userId);
+    if (currentUser.uid == userId) showProfileView(); 
+    else showHomeView(); //Only show user page if that user is logged in.
+    
   } else {
     showHomeView();
   }
@@ -81,7 +88,10 @@ function renderHeader() {
   show($("userbar"), signedIn);
   show($("upgradeBtn"), isGuest && !upgradeMode);
   show($("signInLink"), !signedIn && !!listId);   // viewers of a shared link
+
   $("userLink").textContent = isGuest ? "Guest" : currentUser?.email ?? "";
+  if (signedIn && !isGuest) $("userLink").href = `?uid=${currentUser.uid}`;
+  else $("userLink").href = "./";
 }
 
 // Firebase reacts to sign-in state changes by calling this function. It also
@@ -354,6 +364,8 @@ function showListView() {
 // =============================================================================
 function showProfileView() {
   show($("profileView"));
+
+  $("userEmail").textContent = currentUser.email;
 }
 
 $("newItemForm").addEventListener("submit", async (e) => {
