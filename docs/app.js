@@ -8,6 +8,8 @@ import {
   signOut,
   EmailAuthProvider,
   linkWithCredential,
+  reauthenticateWithCredential,
+  updatePassword
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   getFirestore,
@@ -41,6 +43,7 @@ const db = getFirestore(app);
 // ---- page state -------------------------------------------------------------
 // Which wishlist is the URL pointing at?   https://site/?list=abc123  ->  "abc123"
 const listId = new URLSearchParams(location.search).get("list");
+const userId = new URLSearchParams(location.search).get("uid");
 
 let currentUser = null;   // Firebase user object, or null if signed out
 let upgradeMode = false;  // true while a guest is converting to a real account
@@ -64,12 +67,17 @@ function render() {
   show($("homeView"), false);
   show($("listView"), false);
   show($("listError"), false);
+  show($("profileView"), false);
   renderHeader();
 
   if (upgradeMode || (!listId && !currentUser)) {
     showAuthView();
   } else if (listId) {
     showListView();   // works even when signed out: anyone with the link can view
+  } else if (userId){
+    if (currentUser.uid == userId) showProfileView(); 
+    else showHomeView(); //Only show user page if that user is logged in.
+
   } else {
     showHomeView();
   }
@@ -81,7 +89,10 @@ function renderHeader() {
   show($("userbar"), signedIn);
   show($("upgradeBtn"), isGuest && !upgradeMode);
   show($("signInLink"), !signedIn && !!listId);   // viewers of a shared link
-  $("userLabel").textContent = isGuest ? "Guest" : currentUser?.email ?? "";
+
+  $("userLink").textContent = isGuest ? "Guest" : currentUser?.email ?? "";
+  if (signedIn && !isGuest) $("userLink").href = `?uid=${currentUser.uid}`;
+  else $("userLink").href = "./";
 }
 
 // Firebase reacts to sign-in state changes by calling this function. It also
@@ -349,6 +360,21 @@ function showListView() {
   unsubscribers.push(stopList, stopItems);
 }
 
+// =============================================================================
+// VIEW 4: PROFILE PAGE
+// =============================================================================
+function showProfileView() {
+
+  if (currentUser.isAnonymous){
+    showHomeView();
+    return;
+  }
+
+  show($("profileView"));
+
+  $("profileUserEmail").textContent = currentUser.email;
+}
+
 $("newItemForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const input = $("newItemText");
@@ -378,6 +404,43 @@ $("copyBtn").addEventListener("click", async () => {
   setTimeout(() => ($("copyBtn").textContent = "Copy link"), 1500);
 });
 
+$("changePasswordForm").addEventListener("submit", async (e) => {
+  e.preventDefault();                 // stop the browser reloading the page
+
+  //Hide labels
+  show($("changePasswordError"), false);
+  show($("changePasswordSuccess"), false);
+
+  const oldPassword = $("oldPassword").value;
+  const newPassword = $("newPassword").value;
+  const confirmNewPassword = $("confirmNewPassword").value;
+
+  if (newPassword !== confirmNewPassword){
+    $("changePasswordError").textContent = "Passwords do not match";
+    show($("changePasswordError"));
+    return;
+  }
+
+  const credential = EmailAuthProvider.credential(currentUser.email, oldPassword);
+  try{
+    await reauthenticateWithCredential(currentUser, credential);
+    // User re-authenticated.
+    await updatePassword(currentUser, newPassword);
+    show($("changePasswordSuccess"));
+
+    //Clear fields
+
+    $("oldPassword").value = "";
+    $("newPassword").value = "";
+    $("confirmNewPassword").value = "";
+  } catch(error){
+    let errMessage = friendlyAuthError(error);
+    if (error.code == "auth/wrong-password") errMessage = "Your current password is incorrect.";
+    $("changePasswordError").textContent = errMessage;
+    show($("changePasswordError"));
+  }
+  
+});
 // ---- shared error display ---------------------------------------------------
 function showError(message) {
   $("listError").textContent = message;

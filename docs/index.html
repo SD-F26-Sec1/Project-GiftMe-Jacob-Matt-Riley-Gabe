@@ -11,7 +11,7 @@
   <header class="topbar">
     <a class="logo" href="./">🎁 GiftMe</a>
     <div id="userbar" class="userbar hidden">
-      <span id="userLabel"></span>
+      <a id="userLink" class="link-btn"></a>
       <button id="upgradeBtn" class="link-btn hidden">Create account</button>
       <button id="signOutBtn" class="link-btn">Sign out</button>
     </div>
@@ -110,8 +110,40 @@
     </section>
 
     <p id="listError" class="error hidden"></p>
+
+    <!-- VIEW 4: Profile Page -->
+     <section id="profileView" class="hidden">
+      <div class="card">
+
+        <h2 id="profileUserEmail"></h2>
+
+        <form id="changePasswordForm">
+          
+          <label>Old Password
+            <input id="oldPassword" type="password" autocomplete="current-password" minlength="6" required/>
+          </label>
+          <label>New Password
+            <input id="newPassword" type="password" autocomplete="new-password"
+                  minlength="6" required />
+          </label>
+          <label >Confirm New Password
+            <input id="confirmNewPassword" type="password"
+                  autocomplete="new-password" minlength="6" />
+          </label>
+          <div class="row">
+            <button type="submit" id="changePasswordBtn">Change Password</button>
+          </div>
+        </form>
+
+      <p id="changePasswordError" class="error hidden"></p>
+      <p id="changePasswordSuccess" class="hidden">Password Changed Successfully</p>
+
+      </div>
+     </section>
+
   </main>
 
   <script type="module" src="app.js"></script>
+
 </body>
 </html>
