@@ -388,3 +388,18 @@ function showError(message) {
   $("listError").textContent = message;
   show($("listError"));
 }
+
+// =============================================================================
+// 3.1 EDIT ITEM POP-UP
+// =============================================================================
+let editingItemId = null;   // which item is being edited right now
+
+function openItemDialog(item) {
+  editingItemId = item.id;
+  $("itemName").value = item.text;
+  $("itemDialog").showModal();
+}
+
+$("itemCancelBtn").addEventListener("click", () => {
+  $("itemDialog").close();
+});
