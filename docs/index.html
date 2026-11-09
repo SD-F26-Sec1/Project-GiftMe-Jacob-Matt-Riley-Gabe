@@ -110,6 +110,18 @@
     </section>
 
     <p id="listError" class="error hidden"></p>
+
+    <dialog id="itemDialog">
+      <form id="itemForm">
+        <h3>Edit item</h3>
+        <label for="itemName">Name</label>
+        <input id="itemName" type="text" maxlength="64" required>
+        <div class="row">
+          <button type="submit">Save</button>
+          <button type="button" id="itemCancelBtn" class="secondary">Cancel</button>
+        </div>
+      </form>
+    </dialog>
   </main>
 
   <script type="module" src="app.js"></script>
