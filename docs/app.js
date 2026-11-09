@@ -290,6 +290,11 @@ function showListView() {
       li.append(text);
 
       if (isOwner) {
+        const edit = document.createElement("button");
+        edit.className = "edit";
+        edit.textContent = "Edit";
+        edit.addEventListener("click", () => openItemDialog(item));
+        li.append(edit);
         const del = document.createElement("button");
         del.className = "del";
         del.textContent = "Remove";
