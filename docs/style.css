@@ -106,3 +106,10 @@ button.full { width: 100%; }
 .muted { color: var(--muted); }
 .small { font-size: 0.85rem; text-decoration: none; }
 .error { color: var(--err); margin-top: 12px; }
+
+#items img {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 6px;
+}

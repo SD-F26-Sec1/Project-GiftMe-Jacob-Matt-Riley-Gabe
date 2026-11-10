@@ -55,6 +55,16 @@ function stopListening() {
   unsubscribers = [];
 }
 
+function isSafeImageUrl(value) {
+  if (!value) return false;
+  try {
+    const protocol = new URL(value).protocol;
+    return protocol === "http:" || protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 // =============================================================================
 // ROUTER: decides which view to show. Runs at startup and after any change in
 // who is signed in.
@@ -300,6 +310,13 @@ function showListView() {
       text.textContent = item.text;
       li.append(text);
 
+      if (item.imageUrl && isSafeImageUrl(item.imageUrl)) {
+        const image = document.createElement("img");
+        image.src = item.imageUrl;
+        image.alt = `Image for ${item.text}`;
+        image.addEventListener("error", () => image.remove(), { once: true });
+        li.append(image);
+      }
       if (isOwner) {
         const del = document.createElement("button");
         del.className = "del";
@@ -351,7 +368,7 @@ function showListView() {
   const stopItems = onSnapshot(
     query(collection(db, "lists", listId, "items"), orderBy("createdAt")),
     (snapshot) => {
-      items = snapshot.docs.map((d) => ({ id: d.id, text: d.data().text }));
+      items = snapshot.docs.map((d) => ({ id: d.id, text: d.data().text, imageUrl: d.data().imageUrl || "", }));
       paintItems();
     },
     (err) => showError("Couldn't load the items: " + err.message)
@@ -378,16 +395,25 @@ function showProfileView() {
 $("newItemForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const input = $("newItemText");
+  const imageInput = $("newItemImageUrl");
   const text = input.value.trim();
+  const imageUrl = imageInput.value.trim();
   if (!text) return;
+  if (imageUrl && !isSafeImageUrl(imageUrl)) {
+    showError("Image URL must use http or https.");
+    return;
+  }
   input.value = "";
+  imageInput.value = "";
   try {
     await addDoc(collection(db, "lists", listId, "items"), {
       text,
+      imageUrl : imageUrl || null,
       createdAt: serverTimestamp(),
     });
   } catch (err) {
     input.value = text;   // give the text back so it isn't lost
+    imageInput.value = imageUrl; // same with the image URL
     showError("Couldn't add that item: " + err.message);
   }
 });
