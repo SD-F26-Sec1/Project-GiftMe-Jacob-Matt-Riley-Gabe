@@ -16,6 +16,7 @@ import {
   collection,
   doc,
   addDoc,
+  updateDoc,
   deleteDoc,
   query,
   where,
@@ -59,6 +60,16 @@ let unsubscribers = [];   // functions that stop our live listeners
 function stopListening() {
   unsubscribers.forEach((stop) => stop());
   unsubscribers = [];
+}
+
+function isSafeImageUrl(value) {
+  if (!value) return false;
+  try {
+    const protocol = new URL(value).protocol;
+    return protocol === "http:" || protocol === "https:";
+  } catch {
+    return false;
+  }
 }
 
 // =============================================================================
@@ -308,9 +319,22 @@ function showListView() {
       const li = document.createElement("li");
       const text = document.createElement("span");
       text.textContent = item.text;
+      if (item.imageUrl && isSafeImageUrl(item.imageUrl)) {
+        const image = document.createElement("img");
+        image.src = item.imageUrl;
+        image.alt = `Image for ${item.text}`;
+        image.addEventListener("error", () => image.remove(), { once: true });
+        li.append(image);
+      }
+
       li.append(text);
 
       if (isOwner) {
+        const edit = document.createElement("button");
+        edit.className = "edit";
+        edit.textContent = "Edit";
+        edit.addEventListener("click", () => openItemDialog(item));
+        li.append(edit);
         const del = document.createElement("button");
         del.className = "del";
         del.textContent = "Remove";
@@ -361,7 +385,7 @@ function showListView() {
   const stopItems = onSnapshot(
     query(collection(db, "lists", listId, "items"), orderBy("createdAt")),
     (snapshot) => {
-      items = snapshot.docs.map((d) => ({ id: d.id, text: d.data().text }));
+      items = snapshot.docs.map((d) => ({ id: d.id, text: d.data().text, imageUrl: d.data().imageUrl || "", }));
       paintItems();
     },
     (err) => showError("Couldn't load the items: " + err.message)
@@ -432,16 +456,25 @@ function showProfileView(){
 $("newItemForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const input = $("newItemText");
+  const imageInput = $("newItemImageUrl");
   const text = input.value.trim();
+  const imageUrl = imageInput.value.trim();
   if (!text) return;
+  if (imageUrl && !isSafeImageUrl(imageUrl)) {
+    showError("Image URL must use http or https.");
+    return;
+  }
   input.value = "";
+  imageInput.value = "";
   try {
     await addDoc(collection(db, "lists", listId, "items"), {
       text,
+      imageUrl : imageUrl || null,
       createdAt: serverTimestamp(),
     });
   } catch (err) {
     input.value = text;   // give the text back so it isn't lost
+    imageInput.value = imageUrl; // same with the image URL
     showError("Couldn't add that item: " + err.message);
   }
 });
@@ -500,3 +533,18 @@ function showError(message) {
   $("listError").textContent = message;
   show($("listError"));
 }
+
+// =============================================================================
+// 3.1 EDIT ITEM POP-UP
+// =============================================================================
+let editingItemId = null;   // which item is being edited right now
+
+function openItemDialog(item) {
+  editingItemId = item.id;
+  $("itemName").value = item.text;
+  $("itemDialog").showModal();
+}
+
+$("itemCancelBtn").addEventListener("click", () => {
+  $("itemDialog").close();
+});
