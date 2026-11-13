@@ -16,6 +16,7 @@ import {
   collection,
   doc,
   addDoc,
+  updateDoc,
   deleteDoc,
   query,
   where,
@@ -319,6 +320,11 @@ function showListView() {
       li.append(text);
 
       if (isOwner) {
+        const edit = document.createElement("button");
+        edit.className = "edit";
+        edit.textContent = "Edit";
+        edit.addEventListener("click", () => openItemDialog(item));
+        li.append(edit);
         const del = document.createElement("button");
         del.className = "del";
         del.textContent = "Remove";
@@ -473,3 +479,18 @@ function showError(message) {
   $("listError").textContent = message;
   show($("listError"));
 }
+
+// =============================================================================
+// 3.1 EDIT ITEM POP-UP
+// =============================================================================
+let editingItemId = null;   // which item is being edited right now
+
+function openItemDialog(item) {
+  editingItemId = item.id;
+  $("itemName").value = item.text;
+  $("itemDialog").showModal();
+}
+
+$("itemCancelBtn").addEventListener("click", () => {
+  $("itemDialog").close();
+});
