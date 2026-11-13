@@ -208,10 +208,6 @@ async function handleEmailAuth(mode) {
   }
 }
 
-$("authForm").addEventListener("submit", (e) => {
-  e.preventDefault();                 // stop the browser reloading the page
-  handleEmailAuth(upgradeMode ? "signup" : authMode);
-});
 $("authModeBtn").addEventListener("click", () => {
   authMode = authMode === "signin" ? "signup" : "signin";
   setAuthError("");
@@ -286,22 +282,6 @@ function showHomeView() {
   unsubscribers.push(stop);
 }
 
-$("newListForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const title = $("newListTitle").value.trim();
-  if (!title || !currentUser) return;
-  try {
-    const ref = await addDoc(collection(db, "lists"), {
-      ownerId: currentUser.uid,
-      title,
-      createdAt: serverTimestamp(),
-    });
-    location.href = `?list=${ref.id}`;   // jump straight into the new list
-  } catch (err) {
-    showError("Couldn't create the wishlist: " + err.message);
-  }
-});
-
 // =============================================================================
 // VIEW 3: ONE WISHLIST (owner can edit; everyone else is read-only)
 // =============================================================================
@@ -333,7 +313,24 @@ function showListView() {
         const edit = document.createElement("button");
         edit.className = "edit";
         edit.textContent = "Edit";
-        edit.addEventListener("click", () => openItemDialog(item));
+        edit.addEventListener("click", () => modal(true, `
+        <form name="editItem">
+          <h3>Edit item</h3>
+          <input type="hidden" name="itemId" value="${item.id}">
+          <span>
+            <label for="itemName">Name</label>
+            <input id="itemName" name="itemText" type="text" maxlength="64" value="${item.text}" required>
+          </span>
+          <span>
+            <label for="itemImageUrl">Image URL</label>
+            <input id="itemImageUrl" type="url" name="itemImageUrl" maxlength="2048" value="${item.imageUrl}" placeholder="Image URL (optional)">
+          </span>
+          <div class="row">
+            <button type="submit">Save</button>
+            <button type="button" class="secondary cancel">Cancel</button>
+          </div>
+        </form>`));
+
         li.append(edit);
         const del = document.createElement("button");
         del.className = "del";
@@ -451,34 +448,6 @@ function showProfileView(){
   
 }
 
-
-
-$("newItemForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const input = $("newItemText");
-  const imageInput = $("newItemImageUrl");
-  const text = input.value.trim();
-  const imageUrl = imageInput.value.trim();
-  if (!text) return;
-  if (imageUrl && !isSafeImageUrl(imageUrl)) {
-    showError("Image URL must use http or https.");
-    return;
-  }
-  input.value = "";
-  imageInput.value = "";
-  try {
-    await addDoc(collection(db, "lists", listId, "items"), {
-      text,
-      imageUrl : imageUrl || null,
-      createdAt: serverTimestamp(),
-    });
-  } catch (err) {
-    input.value = text;   // give the text back so it isn't lost
-    imageInput.value = imageUrl; // same with the image URL
-    showError("Couldn't add that item: " + err.message);
-  }
-});
-
 $("copyBtn").addEventListener("click", async () => {
   const link = $("shareLink").value;
   try {
@@ -491,43 +460,110 @@ $("copyBtn").addEventListener("click", async () => {
   setTimeout(() => ($("copyBtn").textContent = "Copy link"), 1500);
 });
 
-$("changePasswordForm").addEventListener("submit", async (e) => {
-  e.preventDefault();                 // stop the browser reloading the page
+document.addEventListener("submit", async (e) => {
+  e.preventDefault();
 
-  //Hide labels
-  show($("changePasswordError"), false);
-  show($("changePasswordSuccess"), false);
+  if (e.target.name === "changePassword") {
+    //Hide labels
+    show($("changePasswordError"), false);
+    show($("changePasswordSuccess"), false);
 
-  const oldPassword = $("oldPassword").value;
-  const newPassword = $("newPassword").value;
-  const confirmNewPassword = $("confirmNewPassword").value;
+    const oldPassword = $("oldPassword").value;
+    const newPassword = $("newPassword").value;
+    const confirmNewPassword = $("confirmNewPassword").value;
 
-  if (newPassword !== confirmNewPassword){
-    $("changePasswordError").textContent = "Passwords do not match";
-    show($("changePasswordError"));
-    return;
+    if (newPassword !== confirmNewPassword){
+      $("changePasswordError").textContent = "Passwords do not match";
+      show($("changePasswordError"));
+      return;
+    }
+
+    const credential = EmailAuthProvider.credential(currentUser.email, oldPassword);
+    try{
+      await reauthenticateWithCredential(currentUser, credential);
+      // User re-authenticated.
+      await updatePassword(currentUser, newPassword);
+      show($("changePasswordSuccess"));
+
+      //Clear fields
+
+      $("oldPassword").value = "";
+      $("newPassword").value = "";
+      $("confirmNewPassword").value = "";
+    } catch(error){
+      let errMessage = friendlyAuthError(error);
+      if (error.code == "auth/invalid-credential") errMessage = "Your current password is incorrect.";
+      $("changePasswordError").textContent = errMessage;
+      show($("changePasswordError"));
+    }
   }
 
-  const credential = EmailAuthProvider.credential(currentUser.email, oldPassword);
-  try{
-    await reauthenticateWithCredential(currentUser, credential);
-    // User re-authenticated.
-    await updatePassword(currentUser, newPassword);
-    show($("changePasswordSuccess"));
-
-    //Clear fields
-
-    $("oldPassword").value = "";
-    $("newPassword").value = "";
-    $("confirmNewPassword").value = "";
-  } catch(error){
-    let errMessage = friendlyAuthError(error);
-    if (error.code == "auth/invalid-credential") errMessage = "Your current password is incorrect.";
-    $("changePasswordError").textContent = errMessage;
-    show($("changePasswordError"));
+  if (e.target.name === "newItem") {
+    const input = $("newItemText");
+    const imageInput = $("newItemImageUrl");
+    const text = input.value.trim();
+    const imageUrl = imageInput.value.trim();
+    if (!text) return;
+    if (imageUrl && !isSafeImageUrl(imageUrl)) {
+      showError("Image URL must use http or https.");
+      return;
+    }
+    input.value = "";
+    imageInput.value = "";
+    try {
+      await addDoc(collection(db, "lists", listId, "items"), {
+        text,
+        imageUrl : imageUrl || null,
+        createdAt: serverTimestamp(),
+      });
+    } catch (err) {
+      input.value = text;   // give the text back so it isn't lost
+      imageInput.value = imageUrl; // same with the image URL
+      showError("Couldn't add that item: " + err.message);
+    }
   }
+
+  if (e.target.name === "auth") {
+    handleEmailAuth(upgradeMode ? "signup" : authMode);
+  }
+
+  if (e.target.name === "newList") {
+    const title = $("newListTitle").value.trim();
+    if (!title || !currentUser) return;
+    try {
+      const ref = await addDoc(collection(db, "lists"), {
+        ownerId: currentUser.uid,
+        title,
+        createdAt: serverTimestamp(),
+      });
+      location.href = `?list=${ref.id}`;   // jump straight into the new list
+    } catch (err) {
+      showError("Couldn't create the wishlist: " + err.message);
+    }
+  }
+
+  if (e.target.name === "editItem") {
+    const itemId = e.target.itemId.value;
+    const text = e.target.itemText.value.trim();
+    const imageUrl = e.target.itemImageUrl.value.trim();
+    if (!text) return;
+    if (imageUrl && !isSafeImageUrl(imageUrl)) {
+      showError("Image URL must use http or https.");
+      return;
+    }
+    try {
+      await updateDoc(doc(db, "lists", listId, "items", itemId), {
+        text,
+        imageUrl: imageUrl || null,
+      });
+    } catch (err) {
+      showError("Couldn't update that item: " + err.message);
+    }
   
+    modal(false, "");
+  }
 });
+
 // ---- shared error display ---------------------------------------------------
 function showError(message) {
   $("listError").textContent = message;
@@ -535,16 +571,39 @@ function showError(message) {
 }
 
 // =============================================================================
-// 3.1 EDIT ITEM POP-UP
+// 3.1 MODAL
 // =============================================================================
-let editingItemId = null;   // which item is being edited right now
 
-function openItemDialog(item) {
-  editingItemId = item.id;
-  $("itemName").value = item.text;
-  $("itemDialog").showModal();
+function modal(open, content) {
+  const modal = document.querySelector(".modal-background");
+  const container = document.querySelector(".modal-container");
+
+  modal.style.display = open ? "flex" : "none";
+  container.innerHTML = content;
 }
 
-$("itemCancelBtn").addEventListener("click", () => {
-  $("itemDialog").close();
+document.addEventListener("click", (e) => {
+  if (e.target.classList.contains("cancel")) {
+    modal(false, "");
+  }
+
+  if (e.target.classList.contains("addItem")) {
+    modal(true, `
+        <form name="addItem">
+          <h3>Add item</h3>
+          <span>
+            <label for="itemName">Name</label>
+            <input id="itemName" name="itemText" type="text" maxlength="64" placeholder="Name" required>
+          </span>
+          <span>
+            <label for="itemImageUrl">Image URL</label>
+            <input id="itemImageUrl" type="url" name="itemImageUrl" maxlength="2048" placeholder="Image URL (optional)">
+          </span>
+          <div class="row">
+            <button type="submit">Add</button>
+            <button type="button" class="secondary cancel">Cancel</button>
+          </div>
+        </form>
+    `);
+  }
 });

@@ -12,6 +12,24 @@
 
 * { box-sizing: border-box; }
 
+
+.modal-background {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  z-index: 1000;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.modal-container {
+  background: var(--card);
+  border-radius: 10px;
+  padding: 20px;
+  width: min(480px, calc(100% - 32px));
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -41,21 +59,26 @@ main { max-width: 640px; margin: 24px auto; padding: 0 16px; }
   padding: 20px;
   margin-bottom: 16px;
 }
+
 .card.warn { background: var(--warn-bg); border-color: #e8cf8a; }
 h2 { margin: 0 0 8px; font-size: 1.3rem; }
 h3 { margin: 0 0 12px; font-size: 1.05rem; }
 
-label { display: block; margin-bottom: 12px; font-size: 0.9rem; color: var(--muted); }
+label { 
+  font-size: 0.9rem; 
+  color: var(--muted); 
+}
+
 input[type="text"], input[type="email"], input[type="password"], input[type="url"] {
   display: block;
   width: 100%;
-  margin-top: 4px;
   padding: 10px 12px;
   font: inherit;
   color: var(--text);
   border: 1px solid var(--line);
   border-radius: 6px;
 }
+
 input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .row { display: flex; gap: 8px; align-items: flex-end; }
@@ -71,6 +94,7 @@ button {
   cursor: pointer;
   white-space: nowrap;
 }
+
 button:hover { background: var(--accent-dark); }
 button:disabled { opacity: 0.5; cursor: default; }
 button.secondary { background: #fff; color: var(--accent); border: 1px solid var(--accent); }
@@ -106,7 +130,12 @@ button.full { width: 100%; }
 .plain-list .edit { background: none; color: var(--muted); padding: 4px 8px; font-size: 0.85rem; margin-left: auto; }
 .plain-list .edit:hover { background: none; color: var(--accent); }
 
-#newItemForm { margin-bottom: 12px; }
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .share { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .muted { color: var(--muted); }
 .small { font-size: 0.85rem; text-decoration: none; }
