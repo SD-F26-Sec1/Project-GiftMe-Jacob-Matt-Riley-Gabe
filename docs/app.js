@@ -43,6 +43,8 @@ const db = getFirestore(app);
 // ---- page state -------------------------------------------------------------
 // Which wishlist is the URL pointing at?   https://site/?list=abc123  ->  "abc123"
 const listId = new URLSearchParams(location.search).get("list");
+
+//Check if link to profile view https://site/?view=userSettings
 const userId = new URLSearchParams(location.search).get("uid");
 
 let currentUser = null;   // Firebase user object, or null if signed out
@@ -67,7 +69,7 @@ function render() {
   show($("homeView"), false);
   show($("listView"), false);
   show($("listError"), false);
-  show($("profileView"), false);
+  show($("profileSettingsView"), false);
   renderHeader();
 
   if (upgradeMode || (!listId && !currentUser)) {
@@ -75,7 +77,7 @@ function render() {
   } else if (listId) {
     showListView();   // works even when signed out: anyone with the link can view
   } else if (userId){
-    if (currentUser.uid == userId) showProfileView(); 
+    if (currentUser.uid == userId) showProfileSettingsView(); 
     else showHomeView(); //Only show user page if that user is logged in.
 
   } else {
@@ -363,14 +365,14 @@ function showListView() {
 // =============================================================================
 // VIEW 4: PROFILE PAGE
 // =============================================================================
-function showProfileView() {
+function showProfileSettingsView() {
 
   if (currentUser.isAnonymous){
     showHomeView();
     return;
   }
 
-  show($("profileView"));
+  show($("profileSettingsView"));
 
   $("profileUserEmail").textContent = currentUser.email;
 }
