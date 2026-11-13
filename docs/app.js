@@ -308,8 +308,6 @@ function showListView() {
       const li = document.createElement("li");
       const text = document.createElement("span");
       text.textContent = item.text;
-      li.append(text);
-
       if (item.imageUrl && isSafeImageUrl(item.imageUrl)) {
         const image = document.createElement("img");
         image.src = item.imageUrl;
@@ -317,6 +315,9 @@ function showListView() {
         image.addEventListener("error", () => image.remove(), { once: true });
         li.append(image);
       }
+
+      li.append(text);
+
       if (isOwner) {
         const del = document.createElement("button");
         del.className = "del";
