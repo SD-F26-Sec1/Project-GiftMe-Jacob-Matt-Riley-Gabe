@@ -95,6 +95,14 @@ button {
   white-space: nowrap;
 }
 
+#itemLinkContainer {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+}
+
 button:hover { background: var(--accent-dark); }
 button:disabled { opacity: 0.5; cursor: default; }
 button.secondary { background: #fff; color: var(--accent); border: 1px solid var(--accent); }
