@@ -41,6 +41,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
+
 // ---- page state -------------------------------------------------------------
 // Which wishlist is the URL pointing at?   https://site/?list=abc123  ->  "abc123"
 const listId = new URLSearchParams(location.search).get("list");
@@ -84,6 +85,7 @@ function render() {
   show($("listView"), false);
   show($("listError"), false);
   show($("profileSettingsView"), false);
+  show($("profileView"), false);
   renderHeader();
 
   if (upgradeMode || (!listId && !currentUser)) {
@@ -92,7 +94,10 @@ function render() {
     showListView();   // works even when signed out: anyone with the link can view
   } else if (isSettingsView){
     showProfileSettingsView(); 
-  } else {
+  } else if (linkedUserId){
+    showProfileView();
+  }
+  else {
     showHomeView();
   }
 }
@@ -108,7 +113,7 @@ function renderHeader() {
   if (signedIn && !isGuest) $("userLink").href = `?uid=${currentUser.uid}`;
   else $("userLink").href = "./";
 
-  show($("settingsLink"), signedIn);
+  show($("settingsLink"), signedIn && !isGuest);
 }
 
 // Firebase reacts to sign-in state changes by calling this function. It also
@@ -403,6 +408,50 @@ function showProfileSettingsView() {
 
   $("profileUserEmail").textContent = currentUser.email;
 }
+
+// =============================================================================
+// VIEW 5: PROFILE PAGE
+// =============================================================================
+function showProfileView(){
+
+  show($("profileView"));   
+
+  // Get linked user's lists
+  const userListsQuery = query(
+    collection(db, "lists"),
+    where("ownerId", "==", linkedUserId)
+  );
+
+  const stop = onSnapshot(
+    userListsQuery,
+    (snapshot) => {
+      // createdAt is briefly null for a list we just created (the server hasn't
+      // stamped it yet), so treat "null" as "right now".
+      const millis = (list) => list.createdAt?.toMillis() ?? Date.now();
+      const lists = snapshot.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => millis(b) - millis(a));   // newest first
+
+      const ul = $("userLists");
+      ul.replaceChildren(); //clear old rows
+      lists.forEach((list) => {
+        const li = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = `?list=${list.id}`;
+        link.textContent = list.title;
+        li.append(link);
+        ul.append(li);
+      });
+      show($("noUserLists"), lists.length === 0);
+    },
+    (err) => showError("Couldn't load your wishlists: " + err.message)
+  );
+
+  unsubscribers.push(stop);
+  
+}
+
+
 
 $("newItemForm").addEventListener("submit", async (e) => {
   e.preventDefault();
