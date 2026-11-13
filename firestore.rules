@@ -19,8 +19,8 @@ service cloud.firestore {
       allow get: if true;
 
       // "list" = run a query. Only allowed for queries filtered to your own lists.
-      allow list: if request.auth != null
-                  && resource.data.ownerId == request.auth.uid;
+      allow list: if request.auth != null;
+                  // && resource.data.ownerId == request.auth.uid; making all wishlists public for now
 
       allow create: if request.auth != null
                     && request.resource.data.ownerId == request.auth.uid
