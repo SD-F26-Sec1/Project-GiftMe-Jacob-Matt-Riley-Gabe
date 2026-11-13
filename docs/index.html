@@ -8,6 +8,11 @@
 </head>
 <body>
 
+  <div class="modal-background">
+    <div class="modal-container">
+    </div>
+  </div>
+
   <header class="topbar">
     <a class="logo" href="./">🎁 GiftMe</a>
     <div id="userbar" class="userbar hidden">
@@ -33,7 +38,7 @@
       <h2 id="authTitle">Welcome to GiftMe</h2>
       <p class="muted" id="authSubtitle">Make wishlists and share them with a link.</p>
 
-      <form id="authForm">
+      <form name="auth" id="authForm">
         <label>Email
           <input id="email" type="email" autocomplete="email" required />
         </label>
@@ -67,7 +72,7 @@
     <section id="homeView" class="hidden">
       <div class="card">
         <h2>Create a wishlist</h2>
-        <form id="newListForm" class="row">
+        <form name="newList" id="newListForm" class="row">
           <input id="newListTitle" type="text" maxlength="64"
                  placeholder="e.g. Birthday 2026" required />
           <button type="submit">Create</button>
@@ -100,14 +105,15 @@
 
       <div class="card">
         <h3>Items</h3>
-        <form id="newItemForm" class="row hidden">
-          <input id="newItemText" type="text" maxlength="64" />
+        <!-- <form name="newItem" id="newItemForm" class="row hidden">
           <input id="newItemImageUrl" type="url" maxlength="2048"
                  placeholder="Image URL (optional)" aria-label="Image URL (optional)" />
           <input id="newItemText" type="text" maxlength="200"
                  placeholder="Add something to the list…" required />
           <button type="submit">Add</button>
-        </form>
+        </form> -->
+
+        <button class="addItem full">Add</button>
         <p id="noItems" class="muted hidden">Nothing here yet.</p>
         <ul id="items" class="plain-list"></ul>
       </div>
@@ -115,25 +121,13 @@
 
     <p id="listError" class="error hidden"></p>
 
-    <!-- VIEW 4: Profile Settings Page -->
-    <dialog id="itemDialog">
-      <form id="itemForm">
-        <h3>Edit item</h3>
-        <label for="itemName">Name</label>
-        <input id="itemName" type="text" maxlength="64" required>
-        <div class="row">
-          <button type="submit">Save</button>
-          <button type="button" id="itemCancelBtn" class="secondary">Cancel</button>
-        </div>
-      </form>
-    </dialog>
     <!-- VIEW 4: Profile Page -->
      <section id="profileSettingsView" class="hidden">
       <div class="card">
 
         <h2 id="profileUserEmail"></h2>
 
-        <form id="changePasswordForm">
+        <form name="changePassword "id="changePasswordForm">
           
           <label>Old Password
             <input id="oldPassword" type="password" autocomplete="current-password" minlength="6" required/>
