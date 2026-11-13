@@ -12,6 +12,7 @@
     <a class="logo" href="./">🎁 GiftMe</a>
     <div id="userbar" class="userbar hidden">
       <a id="userLink" class="link-btn"></a>
+      <a id="settingsLink" class="link-btn hidden" href="?view=settings">Settings</a>
       <button id="upgradeBtn" class="link-btn hidden">Create account</button>
       <button id="signOutBtn" class="link-btn">Sign out</button>
     </div>
@@ -128,7 +129,7 @@
           </label>
           <label >Confirm New Password
             <input id="confirmNewPassword" type="password"
-                  autocomplete="new-password" minlength="6" />
+                  autocomplete="new-password" minlength="6" required />
           </label>
           <div class="row">
             <button type="submit" id="changePasswordBtn">Change Password</button>
