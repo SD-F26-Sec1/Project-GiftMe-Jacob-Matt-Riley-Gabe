@@ -299,6 +299,12 @@ function showListView() {
       const li = document.createElement("li");
       const text = document.createElement("span");
       text.textContent = item.text;
+      if (item.itemLink) {
+        const link = document.createElement("a");
+        link.href = item.itemLink;
+        link.textContent = "Link";
+        li.append(link);
+      }
       if (item.imageUrl && isSafeImageUrl(item.imageUrl)) {
         const image = document.createElement("img");
         image.src = item.imageUrl;
@@ -317,6 +323,10 @@ function showListView() {
         <form name="editItem">
           <h3>Edit item</h3>
           <input type="hidden" name="itemId" value="${item.id}">
+          <span>
+            <label for="itemLink">Item Link</label>
+            <input id="itemLink" name="itemLink" type="url" maxlength="2048" value="${item.itemLink || ""}" placeholder="Item link (optional)">
+          </span>
           <span>
             <label for="itemName">Name</label>
             <input id="itemName" name="itemText" type="text" maxlength="64" value="${item.text}" required>
@@ -355,7 +365,7 @@ function showListView() {
         $("listTitle").textContent = "Wishlist not found";
         $("listOwnerNote").textContent = "This link may be wrong, or the list was removed.";
         show($("shareBox"), false);
-        show($("newItemForm"), false);
+        show($("addItemBtn"), false);
         show($("noItems"), false);
         return;
       }
@@ -371,7 +381,7 @@ function showListView() {
       // location.origin + location.pathname = this page's address without ?query
       $("shareLink").value = `${location.origin}${location.pathname}?list=${listId}`;
       show($("shareBox"), isOwner);
-      show($("newItemForm"), isOwner);
+      show($("addItemBtn"), isOwner);
       show($("backLink"), !!currentUser);
       paintItems();
     },
@@ -382,7 +392,7 @@ function showListView() {
   const stopItems = onSnapshot(
     query(collection(db, "lists", listId, "items"), orderBy("createdAt")),
     (snapshot) => {
-      items = snapshot.docs.map((d) => ({ id: d.id, text: d.data().text, imageUrl: d.data().imageUrl || "", }));
+      items = snapshot.docs.map((d) => ({ id: d.id, itemLink: d.data().itemLink || "", text: d.data().text, imageUrl: d.data().imageUrl || "", }));
       paintItems();
     },
     (err) => showError("Couldn't load the items: " + err.message)
@@ -498,29 +508,28 @@ document.addEventListener("submit", async (e) => {
     }
   }
 
-  if (e.target.name === "newItem") {
-    const input = $("newItemText");
-    const imageInput = $("newItemImageUrl");
-    const text = input.value.trim();
-    const imageUrl = imageInput.value.trim();
+  if (e.target.name === "addItem") {
+    const text = e.target.itemText.value.trim();
+    const itemLink = e.target.itemLink.value.trim();
+    const imageUrl = e.target.itemImageUrl.value.trim();
     if (!text) return;
     if (imageUrl && !isSafeImageUrl(imageUrl)) {
       showError("Image URL must use http or https.");
       return;
     }
-    input.value = "";
-    imageInput.value = "";
+
     try {
       await addDoc(collection(db, "lists", listId, "items"), {
         text,
+        itemLink: itemLink || null,
         imageUrl : imageUrl || null,
         createdAt: serverTimestamp(),
       });
     } catch (err) {
-      input.value = text;   // give the text back so it isn't lost
-      imageInput.value = imageUrl; // same with the image URL
       showError("Couldn't add that item: " + err.message);
     }
+
+    modal(false, "");
   }
 
   if (e.target.name === "auth") {
@@ -545,6 +554,7 @@ document.addEventListener("submit", async (e) => {
   if (e.target.name === "editItem") {
     const itemId = e.target.itemId.value;
     const text = e.target.itemText.value.trim();
+    const itemLink = e.target.itemLink.value.trim();
     const imageUrl = e.target.itemImageUrl.value.trim();
     if (!text) return;
     if (imageUrl && !isSafeImageUrl(imageUrl)) {
@@ -554,6 +564,7 @@ document.addEventListener("submit", async (e) => {
     try {
       await updateDoc(doc(db, "lists", listId, "items", itemId), {
         text,
+        itemLink: itemLink || null,
         imageUrl: imageUrl || null,
       });
     } catch (err) {
@@ -591,6 +602,13 @@ document.addEventListener("click", (e) => {
     modal(true, `
         <form name="addItem">
           <h3>Add item</h3>
+          <span>
+            <label for="itemLink">Item Link</label>
+            <span id="itemLinkContainer">
+              <input id="itemLink" name="itemLink" type="url" maxlength="2048" placeholder="Item Link (Optional)">
+              <button id="autofill" class="secondary">Autofill</button>
+            </span>
+          </span>
           <span>
             <label for="itemName">Name</label>
             <input id="itemName" name="itemText" type="text" maxlength="64" placeholder="Name" required>
