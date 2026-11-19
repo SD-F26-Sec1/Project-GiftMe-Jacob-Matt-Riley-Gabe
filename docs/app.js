@@ -324,12 +324,12 @@ function showListView() {
           <h3>Edit item</h3>
           <input type="hidden" name="itemId" value="${item.id}">
           <span>
-            <label for="itemLink">Item Link</label>
-            <input id="itemLink" name="itemLink" type="url" maxlength="2048" value="${item.itemLink || ""}" placeholder="Item link (optional)">
-          </span>
-          <span>
             <label for="itemName">Name</label>
             <input id="itemName" name="itemText" type="text" maxlength="64" value="${item.text}" required>
+          </span>
+          <span>
+            <label for="itemLink">Item Link</label>
+            <input id="itemLink" name="itemLink" type="url" maxlength="2048" value="${item.itemLink || ""}" placeholder="Item link (optional)">
           </span>
           <span>
             <label for="itemImageUrl">Image URL</label>
@@ -603,15 +603,15 @@ document.addEventListener("click", (e) => {
         <form name="addItem">
           <h3>Add item</h3>
           <span>
+            <label for="itemName">Name</label>
+            <input id="itemName" name="itemText" type="text" maxlength="64" placeholder="Name" required>
+          </span>
+          <span>
             <label for="itemLink">Item Link</label>
             <span id="itemLinkContainer">
               <input id="itemLink" name="itemLink" type="url" maxlength="2048" placeholder="Item Link (Optional)">
               <button id="autofill" class="secondary">Autofill</button>
             </span>
-          </span>
-          <span>
-            <label for="itemName">Name</label>
-            <input id="itemName" name="itemText" type="text" maxlength="64" placeholder="Name" required>
           </span>
           <span>
             <label for="itemImageUrl">Image URL</label>
