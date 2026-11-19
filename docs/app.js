@@ -56,6 +56,7 @@ let currentUser = null;   // Firebase user object, or null if signed out
 let upgradeMode = false;  // true while a guest is converting to a real account
 let authMode = "signin";
 let unsubscribers = [];   // functions that stop our live listeners
+let parsedImportItems = [];
 
 function stopListening() {
   unsubscribers.forEach((stop) => stop());
@@ -71,6 +72,45 @@ function isSafeImageUrl(value) {
     return false;
   }
 }
+
+function parseDelimitedText(text, delimiter) {
+  const rows = [];
+  let row = [];
+  let field = "";
+  let quoted = false;
+
+  const finishRow = () => {
+    row.push(field);
+    if (row.some((value) => value.trim() !== "")) rows.push(row);
+    row = [];
+    field = "";
+  };
+
+  for (let i = 0; i < text.length; i++) {
+    const character = text[i];
+    if (character === '"') {
+      if (quoted && text[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (character === delimiter && !quoted) {
+      row.push(field);
+      field = "";
+    } else if ((character === "\n" || character === "\r") && !quoted) {
+      finishRow();
+      if (character === "\r" && text[i + 1] === "\n") i++;
+    } else {
+      field += character;
+    }
+  }
+
+  if (quoted) throw new Error("A quoted CSV field was not closed.");
+  if (field !== "" || row.length > 0) finishRow();
+  return rows;
+}
+
 
 // =============================================================================
 // ROUTER: decides which view to show. Runs at startup and after any change in
@@ -325,7 +365,7 @@ function showListView() {
           <input type="hidden" name="itemId" value="${item.id}">
           <span>
             <label for="itemName">Name</label>
-            <input id="itemName" name="itemText" type="text" maxlength="64" value="${item.text}" required>
+            <input id="itemName" name="itemText" type="text" maxlength="200" value="${item.text}" required>
           </span>
           <span>
             <label for="itemLink">Item Link</label>
@@ -366,6 +406,7 @@ function showListView() {
         $("listOwnerNote").textContent = "This link may be wrong, or the list was removed.";
         show($("shareBox"), false);
         show($("addItemBtn"), false);
+        show($("importItemsBtn"), false);
         show($("noItems"), false);
         return;
       }
@@ -382,6 +423,7 @@ function showListView() {
       $("shareLink").value = `${location.origin}${location.pathname}?list=${listId}`;
       show($("shareBox"), isOwner);
       show($("addItemBtn"), isOwner);
+      show($("importItemsBtn"), isOwner);
       show($("backLink"), !!currentUser);
       paintItems();
     },
