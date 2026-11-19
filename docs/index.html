@@ -106,7 +106,12 @@
       <div class="card">
         <h3>Items</h3>
 
-        <button id="addItemBtn" class="addItem full">Add</button>
+        <div class="row item-actions">
+            <button id="addItemBtn" class="addItem">Add</button>
+            <button id="importItemsBtn" type="button" class="secondary">Import file</button>
+            <input id="importItemsFile" class="hidden" type="file"
+                  accept=".csv,.txt,text/csv,text/plain">
+        </div>
         <p id="noItems" class="muted hidden">Nothing here yet.</p>
         <ul id="items" class="plain-list"></ul>
       </div>

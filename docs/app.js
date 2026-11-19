@@ -532,6 +532,10 @@ document.addEventListener("submit", async (e) => {
     modal(false, "");
   }
 
+  $("importItemsBtn").addEventListener("click", () => {
+    $("importItemsFile").click();
+  });
+
   if (e.target.name === "auth") {
     handleEmailAuth(upgradeMode ? "signup" : authMode);
   }

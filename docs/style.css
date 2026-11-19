@@ -155,3 +155,7 @@ form {
   object-fit: cover;
   border-radius: 6px;
 }
+
+.items-actions > button {
+  flex: 1;
+}
