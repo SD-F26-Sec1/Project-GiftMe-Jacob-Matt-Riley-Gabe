@@ -41,10 +41,16 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
+
 // ---- page state -------------------------------------------------------------
 // Which wishlist is the URL pointing at?   https://site/?list=abc123  ->  "abc123"
 const listId = new URLSearchParams(location.search).get("list");
-const userId = new URLSearchParams(location.search).get("uid");
+
+//Which user profile is the URL pointing at?   https://site/?uid=abc123  ->  "abc123"
+const linkedUserId = new URLSearchParams(location.search).get("uid");
+
+//Check if link to profile view https://site/?view=settings
+const isSettingsView = (new URLSearchParams(location.search).get("view")) == "settings";
 
 let currentUser = null;   // Firebase user object, or null if signed out
 let upgradeMode = false;  // true while a guest is converting to a real account
@@ -78,6 +84,7 @@ function render() {
   show($("homeView"), false);
   show($("listView"), false);
   show($("listError"), false);
+  show($("profileSettingsView"), false);
   show($("profileView"), false);
   renderHeader();
 
@@ -85,11 +92,12 @@ function render() {
     showAuthView();
   } else if (listId) {
     showListView();   // works even when signed out: anyone with the link can view
-  } else if (userId){
-    if (currentUser.uid == userId) showProfileView(); 
-    else showHomeView(); //Only show user page if that user is logged in.
-
-  } else {
+  } else if (isSettingsView){
+    showProfileSettingsView(); 
+  } else if (linkedUserId){
+    showProfileView();
+  }
+  else {
     showHomeView();
   }
 }
@@ -100,10 +108,12 @@ function renderHeader() {
   show($("userbar"), signedIn);
   show($("upgradeBtn"), isGuest && !upgradeMode);
   show($("signInLink"), !signedIn && !!listId);   // viewers of a shared link
-
+  
   $("userLink").textContent = isGuest ? "Guest" : currentUser?.email ?? "";
   if (signedIn && !isGuest) $("userLink").href = `?uid=${currentUser.uid}`;
   else $("userLink").href = "./";
+
+  show($("settingsLink"), signedIn && !isGuest);
 }
 
 // Firebase reacts to sign-in state changes by calling this function. It also
@@ -198,10 +208,6 @@ async function handleEmailAuth(mode) {
   }
 }
 
-$("authForm").addEventListener("submit", (e) => {
-  e.preventDefault();                 // stop the browser reloading the page
-  handleEmailAuth(upgradeMode ? "signup" : authMode);
-});
 $("authModeBtn").addEventListener("click", () => {
   authMode = authMode === "signin" ? "signup" : "signin";
   setAuthError("");
@@ -276,22 +282,6 @@ function showHomeView() {
   unsubscribers.push(stop);
 }
 
-$("newListForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const title = $("newListTitle").value.trim();
-  if (!title || !currentUser) return;
-  try {
-    const ref = await addDoc(collection(db, "lists"), {
-      ownerId: currentUser.uid,
-      title,
-      createdAt: serverTimestamp(),
-    });
-    location.href = `?list=${ref.id}`;   // jump straight into the new list
-  } catch (err) {
-    showError("Couldn't create the wishlist: " + err.message);
-  }
-});
-
 // =============================================================================
 // VIEW 3: ONE WISHLIST (owner can edit; everyone else is read-only)
 // =============================================================================
@@ -309,6 +299,12 @@ function showListView() {
       const li = document.createElement("li");
       const text = document.createElement("span");
       text.textContent = item.text;
+      if (item.itemLink) {
+        const link = document.createElement("a");
+        link.href = item.itemLink;
+        link.textContent = "Link";
+        li.append(link);
+      }
       if (item.imageUrl && isSafeImageUrl(item.imageUrl)) {
         const image = document.createElement("img");
         image.src = item.imageUrl;
@@ -323,7 +319,28 @@ function showListView() {
         const edit = document.createElement("button");
         edit.className = "edit";
         edit.textContent = "Edit";
-        edit.addEventListener("click", () => openItemDialog(item));
+        edit.addEventListener("click", () => modal(true, `
+        <form name="editItem">
+          <h3>Edit item</h3>
+          <input type="hidden" name="itemId" value="${item.id}">
+          <span>
+            <label for="itemName">Name</label>
+            <input id="itemName" name="itemText" type="text" maxlength="64" value="${item.text}" required>
+          </span>
+          <span>
+            <label for="itemLink">Item Link</label>
+            <input id="itemLink" name="itemLink" type="url" maxlength="2048" value="${item.itemLink || ""}" placeholder="Item link (optional)">
+          </span>
+          <span>
+            <label for="itemImageUrl">Image URL</label>
+            <input id="itemImageUrl" type="url" name="itemImageUrl" maxlength="2048" value="${item.imageUrl}" placeholder="Image URL (optional)">
+          </span>
+          <div class="row">
+            <button type="submit">Save</button>
+            <button type="button" class="secondary cancel">Cancel</button>
+          </div>
+        </form>`));
+
         li.append(edit);
         const del = document.createElement("button");
         del.className = "del";
@@ -348,7 +365,7 @@ function showListView() {
         $("listTitle").textContent = "Wishlist not found";
         $("listOwnerNote").textContent = "This link may be wrong, or the list was removed.";
         show($("shareBox"), false);
-        show($("newItemForm"), false);
+        show($("addItemBtn"), false);
         show($("noItems"), false);
         return;
       }
@@ -364,7 +381,7 @@ function showListView() {
       // location.origin + location.pathname = this page's address without ?query
       $("shareLink").value = `${location.origin}${location.pathname}?list=${listId}`;
       show($("shareBox"), isOwner);
-      show($("newItemForm"), isOwner);
+      show($("addItemBtn"), isOwner);
       show($("backLink"), !!currentUser);
       paintItems();
     },
@@ -375,7 +392,7 @@ function showListView() {
   const stopItems = onSnapshot(
     query(collection(db, "lists", listId, "items"), orderBy("createdAt")),
     (snapshot) => {
-      items = snapshot.docs.map((d) => ({ id: d.id, text: d.data().text, imageUrl: d.data().imageUrl || "", }));
+      items = snapshot.docs.map((d) => ({ id: d.id, itemLink: d.data().itemLink || "", text: d.data().text, imageUrl: d.data().imageUrl || "", }));
       paintItems();
     },
     (err) => showError("Couldn't load the items: " + err.message)
@@ -385,45 +402,61 @@ function showListView() {
 }
 
 // =============================================================================
-// VIEW 4: PROFILE PAGE
+// VIEW 4: PROFILE SETTINGS PAGE
 // =============================================================================
-function showProfileView() {
+function showProfileSettingsView() {
 
   if (currentUser.isAnonymous){
     showHomeView();
     return;
   }
 
-  show($("profileView"));
+  show($("profileSettingsView"));
 
   $("profileUserEmail").textContent = currentUser.email;
 }
 
-$("newItemForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const input = $("newItemText");
-  const imageInput = $("newItemImageUrl");
-  const text = input.value.trim();
-  const imageUrl = imageInput.value.trim();
-  if (!text) return;
-  if (imageUrl && !isSafeImageUrl(imageUrl)) {
-    showError("Image URL must use http or https.");
-    return;
-  }
-  input.value = "";
-  imageInput.value = "";
-  try {
-    await addDoc(collection(db, "lists", listId, "items"), {
-      text,
-      imageUrl : imageUrl || null,
-      createdAt: serverTimestamp(),
-    });
-  } catch (err) {
-    input.value = text;   // give the text back so it isn't lost
-    imageInput.value = imageUrl; // same with the image URL
-    showError("Couldn't add that item: " + err.message);
-  }
-});
+// =============================================================================
+// VIEW 5: PROFILE PAGE
+// =============================================================================
+function showProfileView(){
+
+  show($("profileView"));   
+
+  // Get linked user's lists
+  const userListsQuery = query(
+    collection(db, "lists"),
+    where("ownerId", "==", linkedUserId)
+  );
+
+  const stop = onSnapshot(
+    userListsQuery,
+    (snapshot) => {
+      // createdAt is briefly null for a list we just created (the server hasn't
+      // stamped it yet), so treat "null" as "right now".
+      const millis = (list) => list.createdAt?.toMillis() ?? Date.now();
+      const lists = snapshot.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => millis(b) - millis(a));   // newest first
+
+      const ul = $("userLists");
+      ul.replaceChildren(); //clear old rows
+      lists.forEach((list) => {
+        const li = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = `?list=${list.id}`;
+        link.textContent = list.title;
+        li.append(link);
+        ul.append(li);
+      });
+      show($("noUserLists"), lists.length === 0);
+    },
+    (err) => showError("Couldn't load your wishlists: " + err.message)
+  );
+
+  unsubscribers.push(stop);
+  
+}
 
 $("copyBtn").addEventListener("click", async () => {
   const link = $("shareLink").value;
@@ -437,43 +470,111 @@ $("copyBtn").addEventListener("click", async () => {
   setTimeout(() => ($("copyBtn").textContent = "Copy link"), 1500);
 });
 
-$("changePasswordForm").addEventListener("submit", async (e) => {
-  e.preventDefault();                 // stop the browser reloading the page
+document.addEventListener("submit", async (e) => {
+  e.preventDefault();
 
-  //Hide labels
-  show($("changePasswordError"), false);
-  show($("changePasswordSuccess"), false);
+  if (e.target.name === "changePassword") {
+    //Hide labels
+    show($("changePasswordError"), false);
+    show($("changePasswordSuccess"), false);
 
-  const oldPassword = $("oldPassword").value;
-  const newPassword = $("newPassword").value;
-  const confirmNewPassword = $("confirmNewPassword").value;
+    const oldPassword = $("oldPassword").value;
+    const newPassword = $("newPassword").value;
+    const confirmNewPassword = $("confirmNewPassword").value;
 
-  if (newPassword !== confirmNewPassword){
-    $("changePasswordError").textContent = "Passwords do not match";
-    show($("changePasswordError"));
-    return;
+    if (newPassword !== confirmNewPassword){
+      $("changePasswordError").textContent = "Passwords do not match";
+      show($("changePasswordError"));
+      return;
+    }
+
+    const credential = EmailAuthProvider.credential(currentUser.email, oldPassword);
+    try{
+      await reauthenticateWithCredential(currentUser, credential);
+      // User re-authenticated.
+      await updatePassword(currentUser, newPassword);
+      show($("changePasswordSuccess"));
+
+      //Clear fields
+
+      $("oldPassword").value = "";
+      $("newPassword").value = "";
+      $("confirmNewPassword").value = "";
+    } catch(error){
+      let errMessage = friendlyAuthError(error);
+      if (error.code == "auth/invalid-credential") errMessage = "Your current password is incorrect.";
+      $("changePasswordError").textContent = errMessage;
+      show($("changePasswordError"));
+    }
   }
 
-  const credential = EmailAuthProvider.credential(currentUser.email, oldPassword);
-  try{
-    await reauthenticateWithCredential(currentUser, credential);
-    // User re-authenticated.
-    await updatePassword(currentUser, newPassword);
-    show($("changePasswordSuccess"));
+  if (e.target.name === "addItem") {
+    const text = e.target.itemText.value.trim();
+    const itemLink = e.target.itemLink.value.trim();
+    const imageUrl = e.target.itemImageUrl.value.trim();
+    if (!text) return;
+    if (imageUrl && !isSafeImageUrl(imageUrl)) {
+      showError("Image URL must use http or https.");
+      return;
+    }
 
-    //Clear fields
+    try {
+      await addDoc(collection(db, "lists", listId, "items"), {
+        text,
+        itemLink: itemLink || null,
+        imageUrl : imageUrl || null,
+        createdAt: serverTimestamp(),
+      });
+    } catch (err) {
+      showError("Couldn't add that item: " + err.message);
+    }
 
-    $("oldPassword").value = "";
-    $("newPassword").value = "";
-    $("confirmNewPassword").value = "";
-  } catch(error){
-    let errMessage = friendlyAuthError(error);
-    if (error.code == "auth/wrong-password") errMessage = "Your current password is incorrect.";
-    $("changePasswordError").textContent = errMessage;
-    show($("changePasswordError"));
+    modal(false, "");
   }
+
+  if (e.target.name === "auth") {
+    handleEmailAuth(upgradeMode ? "signup" : authMode);
+  }
+
+  if (e.target.name === "newList") {
+    const title = $("newListTitle").value.trim();
+    if (!title || !currentUser) return;
+    try {
+      const ref = await addDoc(collection(db, "lists"), {
+        ownerId: currentUser.uid,
+        title,
+        createdAt: serverTimestamp(),
+      });
+      location.href = `?list=${ref.id}`;   // jump straight into the new list
+    } catch (err) {
+      showError("Couldn't create the wishlist: " + err.message);
+    }
+  }
+
+  if (e.target.name === "editItem") {
+    const itemId = e.target.itemId.value;
+    const text = e.target.itemText.value.trim();
+    const itemLink = e.target.itemLink.value.trim();
+    const imageUrl = e.target.itemImageUrl.value.trim();
+    if (!text) return;
+    if (imageUrl && !isSafeImageUrl(imageUrl)) {
+      showError("Image URL must use http or https.");
+      return;
+    }
+    try {
+      await updateDoc(doc(db, "lists", listId, "items", itemId), {
+        text,
+        itemLink: itemLink || null,
+        imageUrl: imageUrl || null,
+      });
+    } catch (err) {
+      showError("Couldn't update that item: " + err.message);
+    }
   
+    modal(false, "");
+  }
 });
+
 // ---- shared error display ---------------------------------------------------
 function showError(message) {
   $("listError").textContent = message;
@@ -481,16 +582,46 @@ function showError(message) {
 }
 
 // =============================================================================
-// 3.1 EDIT ITEM POP-UP
+// 3.1 MODAL
 // =============================================================================
-let editingItemId = null;   // which item is being edited right now
 
-function openItemDialog(item) {
-  editingItemId = item.id;
-  $("itemName").value = item.text;
-  $("itemDialog").showModal();
+function modal(open, content) {
+  const modal = document.querySelector(".modal-background");
+  const container = document.querySelector(".modal-container");
+
+  modal.style.display = open ? "flex" : "none";
+  container.innerHTML = content;
 }
 
-$("itemCancelBtn").addEventListener("click", () => {
-  $("itemDialog").close();
+document.addEventListener("click", (e) => {
+  if (e.target.classList.contains("cancel")) {
+    modal(false, "");
+  }
+
+  if (e.target.classList.contains("addItem")) {
+    modal(true, `
+        <form name="addItem">
+          <h3>Add item</h3>
+          <span>
+            <label for="itemName">Name</label>
+            <input id="itemName" name="itemText" type="text" maxlength="64" placeholder="Name" required>
+          </span>
+          <span>
+            <label for="itemLink">Item Link</label>
+            <span id="itemLinkContainer">
+              <input id="itemLink" name="itemLink" type="url" maxlength="2048" placeholder="Item Link (Optional)">
+              <button id="autofill" class="secondary">Autofill</button>
+            </span>
+          </span>
+          <span>
+            <label for="itemImageUrl">Image URL</label>
+            <input id="itemImageUrl" type="url" name="itemImageUrl" maxlength="2048" placeholder="Image URL (optional)">
+          </span>
+          <div class="row">
+            <button type="submit">Add</button>
+            <button type="button" class="secondary cancel">Cancel</button>
+          </div>
+        </form>
+    `);
+  }
 });

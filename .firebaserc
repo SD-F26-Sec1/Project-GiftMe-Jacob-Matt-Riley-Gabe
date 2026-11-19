@@ -1,6 +1,7 @@
 {
   "projects": {
-    "development": "giftme-e0ef0"
+    "development": "giftme-e0ef0",
+    "default": "giftme-e0ef0"
   },
   "targets": {},
   "etags": {}

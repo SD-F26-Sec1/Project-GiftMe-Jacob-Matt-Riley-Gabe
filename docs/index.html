@@ -8,10 +8,16 @@
 </head>
 <body>
 
+  <div class="modal-background">
+    <div class="modal-container">
+    </div>
+  </div>
+
   <header class="topbar">
     <a class="logo" href="./">🎁 GiftMe</a>
     <div id="userbar" class="userbar hidden">
       <a id="userLink" class="link-btn"></a>
+      <a id="settingsLink" class="link-btn hidden" href="?view=settings">Settings</a>
       <button id="upgradeBtn" class="link-btn hidden">Create account</button>
       <button id="signOutBtn" class="link-btn">Sign out</button>
     </div>
@@ -24,7 +30,7 @@
     <section id="setupBanner" class="card warn hidden">
       <h2>Almost there: Firebase isn't connected yet</h2>
       <p>Open <code>docs/firebase-config.js</code> and paste in the values from your
-      Firebase project (README, step 1.4). Then refresh this page.</p>
+      Firebase project (step 1.4). Then refresh this page.</p>
     </section>
 
     <!-- VIEW 1: sign in / sign up / guest -->
@@ -32,7 +38,7 @@
       <h2 id="authTitle">Welcome to GiftMe</h2>
       <p class="muted" id="authSubtitle">Make wishlists and share them with a link.</p>
 
-      <form id="authForm">
+      <form name="auth" id="authForm">
         <label>Email
           <input id="email" type="email" autocomplete="email" required />
         </label>
@@ -66,7 +72,7 @@
     <section id="homeView" class="hidden">
       <div class="card">
         <h2>Create a wishlist</h2>
-        <form id="newListForm" class="row">
+        <form name="newList" id="newListForm" class="row">
           <input id="newListTitle" type="text" maxlength="64"
                  placeholder="e.g. Birthday 2026" required />
           <button type="submit">Create</button>
@@ -99,14 +105,8 @@
 
       <div class="card">
         <h3>Items</h3>
-        <form id="newItemForm" class="row hidden">
-          <input id="newItemText" type="text" maxlength="64"
-          <input id="newItemImageUrl" type="url" maxlength="2048"
-                 placeholder="Image URL (optional)" aria-label="Image URL (optional)" />
-          <input id="newItemText" type="text" maxlength="200"
-                 placeholder="Add something to the list…" required />
-          <button type="submit">Add</button>
-        </form>
+
+        <button id="addItemBtn" class="addItem full">Add</button>
         <p id="noItems" class="muted hidden">Nothing here yet.</p>
         <ul id="items" class="plain-list"></ul>
       </div>
@@ -114,35 +114,24 @@
 
     <p id="listError" class="error hidden"></p>
 
-    <dialog id="itemDialog">
-      <form id="itemForm">
-        <h3>Edit item</h3>
-        <label for="itemName">Name</label>
-        <input id="itemName" type="text" maxlength="64" required>
-        <div class="row">
-          <button type="submit">Save</button>
-          <button type="button" id="itemCancelBtn" class="secondary">Cancel</button>
-        </div>
-      </form>
-    </dialog>
     <!-- VIEW 4: Profile Page -->
-     <section id="profileView" class="hidden">
+     <section id="profileSettingsView" class="hidden">
       <div class="card">
 
         <h2 id="profileUserEmail"></h2>
 
-        <form id="changePasswordForm">
+        <form name="changePassword "id="changePasswordForm">
           
           <label>Old Password
-            <input id="oldPassword" type="password" autocomplete="current-password" minlength="6" required/>
+            <input id="oldPassword" type="password" autocomplete="current-password" minlength="8" required/>
           </label>
           <label>New Password
             <input id="newPassword" type="password" autocomplete="new-password"
-                  minlength="6" required />
+                  minlength="8" required />
           </label>
           <label >Confirm New Password
             <input id="confirmNewPassword" type="password"
-                  autocomplete="new-password" minlength="6" />
+                  autocomplete="new-password" minlength="8" required />
           </label>
           <div class="row">
             <button type="submit" id="changePasswordBtn">Change Password</button>
@@ -152,6 +141,15 @@
       <p id="changePasswordError" class="error hidden"></p>
       <p id="changePasswordSuccess" class="hidden">Password Changed Successfully</p>
 
+      </div>
+     </section>
+
+    <!-- User Profile Page -->
+     <section id="profileView" class="hidden">
+      <div class="card">
+        <h2>User's Wishlists</h2>
+        <p id="noUserLists" class="muted hidden">User doesn't have any wishlists yet.</p>
+        <ul id="userLists" class="plain-list"></ul>
       </div>
      </section>
 
