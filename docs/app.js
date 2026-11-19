@@ -711,3 +711,22 @@ document.addEventListener("click", (e) => {
     `);
   }
 });
+
+$("importItemsBtn").addEventListener("click", () => {
+  $("importItemsFile").click();
+});
+
+$("importItemsFile").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  try {
+    parsedImportItems = parseImportFile(file.name, await file.text());
+    console.table(parsedImportItems);
+    console.info(`Parsed ${parsedImportItems.length} items from ${file.name}.`);
+  } catch (err) {
+    showError(`Couldn't parse import file: ${err.message}`);
+  } finally {
+    e.target.value = "";
+  }
+});
