@@ -112,6 +112,46 @@ function parseDelimitedText(text, delimiter) {
 }
 
 
+function parseImportFile(fileName, text) {
+  const extension = fileName.split(".").pop().toLowerCase();
+  const contents = text.replace(/^\uFEFF/, "");
+  const columns = ["item_number", "name", "item_link", "image_url"];
+  let rows;
+  let indexes = [0, 1, 2, 3];
+
+  if (extension === "csv") {
+    rows = parseDelimitedText(contents, ",");
+    const header = (rows.shift() || []).map((value) => value.trim().toLowerCase());
+    if (!columns.every((column) => header.includes(column))) {
+      throw new Error("CSV header must include item_number,name,item_link,image_url.");
+    }
+    indexes = columns.map((column) => header.indexOf(column));
+  } else if (extension === "txt") {
+    rows = contents
+      .split(/\r\n|\r|\n/)
+      .filter((line) => line.trim() !== "")
+      .map((line) => line.split("\t"));
+    if (rows[0]?.map((value) => value.trim().toLowerCase()).join(",") === columns.join(",")) {
+      rows.shift();
+    }
+  } else {
+    throw new Error("Choose a .csv or .txt file.");
+  }
+
+  return rows
+    .map((row) => {
+      const value = (index) => (row[index] || "").trim();
+      return {
+        itemNumber: value(indexes[0]),
+        text: value(indexes[1]),
+        itemLink: value(indexes[2]),
+        imageUrl: value(indexes[3]),
+      };
+    })
+    .filter((item) => item.text);
+}
+
+
 // =============================================================================
 // ROUTER: decides which view to show. Runs at startup and after any change in
 // who is signed in.
