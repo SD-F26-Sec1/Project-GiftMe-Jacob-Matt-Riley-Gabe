@@ -8,6 +8,11 @@
 </head>
 <body>
 
+  <div class="modal-background">
+    <div class="modal-container">
+    </div>
+  </div>
+
   <header class="topbar">
     <a class="logo" href="./">🎁 GiftMe</a>
     <div id="userbar" class="userbar hidden">
@@ -25,7 +30,7 @@
     <section id="setupBanner" class="card warn hidden">
       <h2>Almost there: Firebase isn't connected yet</h2>
       <p>Open <code>docs/firebase-config.js</code> and paste in the values from your
-      Firebase project (README, step 1.4). Then refresh this page.</p>
+      Firebase project (step 1.4). Then refresh this page.</p>
     </section>
 
     <!-- VIEW 1: sign in / sign up / guest -->
@@ -33,17 +38,17 @@
       <h2 id="authTitle">Welcome to GiftMe</h2>
       <p class="muted" id="authSubtitle">Make wishlists and share them with a link.</p>
 
-      <form id="authForm">
+      <form name="auth" id="authForm">
         <label>Email
           <input id="email" type="email" autocomplete="email" required />
         </label>
         <label>Password
           <input id="password" type="password" autocomplete="current-password"
-                 minlength="6" required />
+                 minlength="8" required />
         </label>
         <label id="confirmPasswordField" class="hidden">Confirm password
           <input id="confirmPassword" type="password"
-                 autocomplete="new-password" minlength="6" />
+                 autocomplete="new-password" minlength="8" />
         </label>
         <div class="row">
           <button type="submit" id="signInBtn">Sign in</button>
@@ -67,8 +72,8 @@
     <section id="homeView" class="hidden">
       <div class="card">
         <h2>Create a wishlist</h2>
-        <form id="newListForm" class="row">
-          <input id="newListTitle" type="text" maxlength="100"
+        <form name="newList" id="newListForm" class="row">
+          <input id="newListTitle" type="text" maxlength="64"
                  placeholder="e.g. Birthday 2026" required />
           <button type="submit">Create</button>
         </form>
@@ -100,11 +105,8 @@
 
       <div class="card">
         <h3>Items</h3>
-        <form id="newItemForm" class="row hidden">
-          <input id="newItemText" type="text" maxlength="200"
-                 placeholder="Add something to the list…" required />
-          <button type="submit">Add</button>
-        </form>
+
+        <button id="addItemBtn" class="addItem full">Add</button>
         <p id="noItems" class="muted hidden">Nothing here yet.</p>
         <ul id="items" class="plain-list"></ul>
       </div>
@@ -112,7 +114,7 @@
 
     <p id="listError" class="error hidden"></p>
 
-    <!-- VIEW 4: Profile Settings Page -->
+    <!-- VIEW 4: Profile Page -->
      <section id="profileSettingsView" class="hidden">
       <div class="card">
 
@@ -130,18 +132,29 @@
 
         <div style="margin-bottom: 20px;"><p id="changeUsernameError" class="error hidden"></p></div>
 
-        <form id="changePasswordForm">
+        <form id="changeUsernameForm">
+          <label>Change Username
+            <input id="newUsername" type="text" minLength="5" maxlength="30" required/>
+          </label>
+          <div class="row">
+            <button type="submit" id="changeUsernameBtn">Change Username</button>
+          </div>
+        </form>
+
+        <div style="margin-bottom: 20px;"><p id="changeUsernameError" class="error hidden"></p></div>
+
+        <form name="changePassword "id="changePasswordForm">
           
           <label>Old Password
-            <input id="oldPassword" type="password"  minlength="6" required/>
+            <input id="oldPassword" type="password" autocomplete="current-password" minlength="8" required/>
           </label>
           <label>New Password
-            <input id="newPassword" type="password" 
-                  minlength="6" required />
+            <input id="newPassword" type="password" autocomplete="new-password"
+                  minlength="8" required />
           </label>
           <label >Confirm New Password
             <input id="confirmNewPassword" type="password"
-                  autocomplete="new-password" minlength="6" required />
+                  autocomplete="new-password" minlength="8" required />
           </label>
           <div class="row">
             <button type="submit" id="changePasswordBtn">Change Password</button>
