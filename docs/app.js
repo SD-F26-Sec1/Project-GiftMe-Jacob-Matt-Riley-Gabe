@@ -456,6 +456,9 @@ function showProfileSettingsView() {
 // =============================================================================
 function showProfileView(){
 
+  isFriend = false;
+  $("addFriendBtn").textContent = "Add Friend";
+
   show($("profileView"));
   const signedIn = !!currentUser;
   const isGuest = signedIn && auth.currentUser.isAnonymous;
