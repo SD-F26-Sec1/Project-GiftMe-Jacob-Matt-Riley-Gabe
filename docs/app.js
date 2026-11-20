@@ -9,7 +9,8 @@ import {
   EmailAuthProvider,
   linkWithCredential,
   reauthenticateWithCredential,
-  updatePassword
+  updatePassword,
+  connectAuthEmulator
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   getFirestore,
@@ -24,6 +25,7 @@ import {
   orderBy,
   onSnapshot,
   serverTimestamp,
+  connectFirestoreEmulator
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 
@@ -41,6 +43,13 @@ if (firebaseConfig.apiKey.startsWith("PASTE")) {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
+
+//---- Connect to emulator if running-------------------------------------------
+if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
+  connectAuthEmulator(auth, "http://localhost:9099");
+  connectFirestoreEmulator(db, "localhost", 8080);
+}
+
 
 
 // ---- page state -------------------------------------------------------------
@@ -123,7 +132,7 @@ async function ensureUserDoc(){
       await setDoc(ref, {"username": newUsername});
     }
   }
-  catch{
+  catch (err){
     console.error("Error checking user doc", err);
   }
   
@@ -215,6 +224,7 @@ async function handleEmailAuth(mode) {
       await linkWithCredential(auth.currentUser, credential);
       upgradeMode = false;
       render();   // linking doesn't trigger onAuthStateChanged, so redraw by hand
+      ensureUserDoc();
     } else {
       await createUserWithEmailAndPassword(auth, email, password);
     }
