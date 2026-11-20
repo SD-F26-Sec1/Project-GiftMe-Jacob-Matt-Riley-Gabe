@@ -1,4 +1,5 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { initializeApp } from 'firebase/app';
+
 import {
   getAuth,
   onAuthStateChanged,
@@ -10,7 +11,8 @@ import {
   linkWithCredential,
   reauthenticateWithCredential,
   updatePassword
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+} from 'firebase/auth';
+
 import {
   getFirestore,
   collection,
@@ -23,7 +25,8 @@ import {
   orderBy,
   onSnapshot,
   serverTimestamp,
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+} from 'firebase/firestore';
+
 import { firebaseConfig } from "./firebase-config.js";
 
 // ---- tiny helpers -----------------------------------------------------------
@@ -208,39 +211,46 @@ async function handleEmailAuth(mode) {
   }
 }
 
-$("authModeBtn").addEventListener("click", () => {
-  authMode = authMode === "signin" ? "signup" : "signin";
-  setAuthError("");
-  showAuthView();
-});
+document.addEventListener("click", async (e) => {
 
-$("guestBtn").addEventListener("click", async () => {
-  setAuthError("");
-  try {
-    await signInAnonymously(auth);
-  } catch (err) {
-    setAuthError(friendlyAuthError(err));
+  if (e.target.id === "authModeBtn") {
+    authMode = authMode === "signin" ? "signup" : "signin";
+    setAuthError("");
+    showAuthView();
   }
-});
 
-$("upgradeBtn").addEventListener("click", () => {
-  upgradeMode = true;
-  render();
-});
-$("cancelUpgradeBtn").addEventListener("click", () => {
-  upgradeMode = false;
-  authMode = "signin";
-  render();
-});
-
-$("signOutBtn").addEventListener("click", async () => {
-  if (currentUser?.isAnonymous &&
-      !confirm("Guests who sign out lose access to their wishlists. Sign out anyway?")) {
-    return;
+  if (e.target.id === "guestBtn") {
+    setAuthError("");
+    try {
+      await signInAnonymously(auth);
+    } catch (err) {
+      setAuthError(friendlyAuthError(err));
+    }
   }
-  upgradeMode = false;
-  authMode = "signin";
-  await signOut(auth);   // triggers onAuthStateChanged -> render()
+
+  if (e.target.id === "upgradeBtn") {
+    upgradeMode = true;
+    render();
+  }
+
+  if (e.target.id === "cancelUpgradeBtn") {
+    upgradeMode = false;
+    authMode = "signin";
+    render();
+  }
+
+  if (e.target.id === "signOutBtn") {
+    if (currentUser?.isAnonymous && !confirm("Guests who sign out lose access to their wishlists. Sign out anyway?")) {
+      return;
+    }
+    upgradeMode = false;
+    authMode = "signin";
+    await signOut(auth);   // triggers onAuthStateChanged -> render()
+  }
+
+  if (e.target.id === "autofill") {
+    //wait until we setup backend
+  }
 });
 
 // =============================================================================
@@ -315,6 +325,12 @@ function showListView() {
 
       li.append(text);
 
+      if (item.itemPrice) {
+        const price = document.createElement("span");
+        price.textContent = `$${item.itemPrice}`;
+        li.append(price);
+      }
+
       if (isOwner) {
         const edit = document.createElement("button");
         edit.className = "edit";
@@ -334,6 +350,10 @@ function showListView() {
           <span>
             <label for="itemImageUrl">Image URL</label>
             <input id="itemImageUrl" type="url" name="itemImageUrl" maxlength="2048" value="${item.imageUrl}" placeholder="Image URL (optional)">
+          </span>
+          <span>
+            <label for="itemPrice">Price</label>
+            <input id="itemPrice" type="number" name="itemPrice" step="0.01" min="0" value="${item.itemPrice || ""}" placeholder="Price (optional)">
           </span>
           <div class="row">
             <button type="submit">Save</button>
@@ -392,7 +412,7 @@ function showListView() {
   const stopItems = onSnapshot(
     query(collection(db, "lists", listId, "items"), orderBy("createdAt")),
     (snapshot) => {
-      items = snapshot.docs.map((d) => ({ id: d.id, itemLink: d.data().itemLink || "", text: d.data().text, imageUrl: d.data().imageUrl || "", }));
+      items = snapshot.docs.map((d) => ({ id: d.id, itemLink: d.data().itemLink || "", text: d.data().text, imageUrl: d.data().imageUrl || "", itemPrice: d.data().itemPrice || null }));
       paintItems();
     },
     (err) => showError("Couldn't load the items: " + err.message)
@@ -512,6 +532,7 @@ document.addEventListener("submit", async (e) => {
     const text = e.target.itemText.value.trim();
     const itemLink = e.target.itemLink.value.trim();
     const imageUrl = e.target.itemImageUrl.value.trim();
+    const itemPrice = e.target.itemPrice.value.trim();
     if (!text) return;
     if (imageUrl && !isSafeImageUrl(imageUrl)) {
       showError("Image URL must use http or https.");
@@ -523,6 +544,7 @@ document.addEventListener("submit", async (e) => {
         text,
         itemLink: itemLink || null,
         imageUrl : imageUrl || null,
+        itemPrice: itemPrice || null,
         createdAt: serverTimestamp(),
       });
     } catch (err) {
@@ -555,6 +577,7 @@ document.addEventListener("submit", async (e) => {
     const itemId = e.target.itemId.value;
     const text = e.target.itemText.value.trim();
     const itemLink = e.target.itemLink.value.trim();
+    const itemPrice = e.target.itemPrice.value.trim();
     const imageUrl = e.target.itemImageUrl.value.trim();
     if (!text) return;
     if (imageUrl && !isSafeImageUrl(imageUrl)) {
@@ -566,6 +589,7 @@ document.addEventListener("submit", async (e) => {
         text,
         itemLink: itemLink || null,
         imageUrl: imageUrl || null,
+        itemPrice: itemPrice || null,
       });
     } catch (err) {
       showError("Couldn't update that item: " + err.message);
@@ -616,6 +640,10 @@ document.addEventListener("click", (e) => {
           <span>
             <label for="itemImageUrl">Image URL</label>
             <input id="itemImageUrl" type="url" name="itemImageUrl" maxlength="2048" placeholder="Image URL (optional)">
+          </span>
+          <span>
+            <label for="itemPrice">Price</label>
+            <input id="itemPrice" type="number" name="itemPrice" step="0.01" min="0" placeholder="Price (optional)">
           </span>
           <div class="row">
             <button type="submit">Add</button>
