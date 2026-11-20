@@ -109,8 +109,20 @@ function renderHeader() {
   show($("userbar"), signedIn);
   show($("upgradeBtn"), isGuest && !upgradeMode);
   show($("signInLink"), !signedIn && !!listId);   // viewers of a shared link
+  const ref = doc(db, "users", currentUser.uid);
   
-  $("userLink").textContent = isGuest ? "Guest" : currentUser?.email ?? "";
+  $("userLink").textContent = isGuest ? "Guest" : "User";
+  //Get username
+  let userName
+  getDoc(ref).then((snap) => {
+    
+    if (snap.exists()){
+      userName = snap.data().username;
+      
+    }
+    $("userLink").textContent = isGuest ? "Guest" : userName ?? "User";
+  });
+  
   if (signedIn && !isGuest) $("userLink").href = `?uid=${currentUser.uid}`;
   else $("userLink").href = "./";
 
@@ -430,24 +442,20 @@ function showProfileView(){
 
   show($("profileView"));   
 
+  const ref = doc(db, "users", currentUser.uid);
+  getDoc(ref).then((snap) => {
+    let userName
+    if (snap.exists()){
+      userName = snap.data().username;
+    }
+    $("profileHeader").textContent = `${userName ?? "User"}'s Wishlists`
+  });
+
   // Get linked user's lists
   const userListsQuery = query(
     collection(db, "lists"),
     where("ownerId", "==", linkedUserId)
   );
-
-  const ref = doc(db, "users", currentUser.uid);
-  
-
-  getDoc(ref).then((snap) => {
-    if (snap.exists()){
-      const userName = snap.data().username;
-      $("profileHeader").textContent = `${userName}'s Wishlists`
-    }
-    
-      
-  });
-
   
 
   const stop = onSnapshot(
