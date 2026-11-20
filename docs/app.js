@@ -16,6 +16,8 @@ import {
   collection,
   doc,
   addDoc,
+  getDoc,
+  setDoc,
   deleteDoc,
   query,
   where,
@@ -89,6 +91,7 @@ function render() {
   else {
     showHomeView();
   }
+
 }
 
 function renderHeader() {
@@ -105,9 +108,34 @@ function renderHeader() {
   show($("settingsLink"), signedIn && !isGuest);
 }
 
+//Check if user has user document. If not create it.
+async function ensureUserDoc(){  
+  const signedIn = !!currentUser;
+  const isGuest = signedIn && currentUser.isAnonymous;
+  if (!signedIn || isGuest) return;
+
+  try {
+    const ref = doc(db, "users", currentUser.uid);
+    const userDoc = await getDoc(ref);
+    if (!userDoc.exists()){
+      const newUsername = "User" + currentUser.uid.slice(0,5);
+
+      await setDoc(ref, {"username": newUsername});
+    }
+  }
+  catch{
+    console.error("Error checking user doc", err);
+  }
+  
+}
+
 // Firebase reacts to sign-in state changes by calling this function. It also
 // fires once at startup, after Firebase has restored any previous session.
-onAuthStateChanged(auth, () => render());
+onAuthStateChanged(auth, () => {
+  render();
+  ensureUserDoc();
+}
+);
 
 // =============================================================================
 // VIEW 1: SIGN IN / SIGN UP / GUEST
