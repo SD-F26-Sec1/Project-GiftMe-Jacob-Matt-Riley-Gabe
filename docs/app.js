@@ -104,8 +104,8 @@ function render() {
 
 }
 
-async function getUserName(){
-  const ref = doc(db, "users", currentUser.uid);
+async function getUserName(userid){
+  const ref = doc(db, "users", userid);
   const snap = await getDoc(ref);
   return snap.exists() ? snap.data().username : undefined;
 
@@ -121,9 +121,12 @@ function renderHeader() {
   
   $("userLink").textContent = isGuest ? "Guest" : "User";
   //Get username and set profile link
-  getUserName().then((userName) => {
+  if (signedIn){
+    getUserName(currentUser.uid).then((userName) => {
     $("userLink").textContent = isGuest ? "Guest" : userName ?? "User";
-  });
+  });  
+  }
+  
   
   if (signedIn && !isGuest) $("userLink").href = `?uid=${currentUser.uid}`;
   else $("userLink").href = "./";
@@ -439,7 +442,7 @@ function showProfileSettingsView() {
   
 
   $("profileUserEmail").textContent = currentUser.email;
-  getUserName().then((userName) => {
+  getUserName(currentUser.uid).then((userName) => {
     $("profileUserName").textContent = userName;
   });
   
@@ -450,10 +453,16 @@ function showProfileSettingsView() {
 // =============================================================================
 function showProfileView(){
 
-  show($("profileView"));   
+  show($("profileView"));
+  const signedIn = !!currentUser;
+  const isGuest = signedIn && auth.currentUser.isAnonymous;
+  if(auth.currentUser.uid != linkedUserId && !isGuest){
+    show($("addFriendBtn"));
+  }
+
   
-  getUserName().then((userName) => {
-    $("profileHeader").textContent = `${userName ?? "User"}'s Wishlists`
+  getUserName(linkedUserId).then((userName) => {
+    $("profileHeader").textContent = `${userName ?? "User"}`
     $("profileListsHeader").textContent = `${userName ?? "User"}'s Wishlists`
   });
 
@@ -590,6 +599,11 @@ $("changeUsernameForm").addEventListener("submit", async (e) => {
   
 
   render();
+});
+
+$("addFriendBtn").addEventListener("click", async (e) => {
+  e.preventDefault();
+
 });
 // ---- shared error display ---------------------------------------------------
 function showError(message) {
