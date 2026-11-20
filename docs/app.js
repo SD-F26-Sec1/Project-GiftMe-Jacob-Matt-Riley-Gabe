@@ -438,6 +438,10 @@ function showProfileSettingsView() {
   
 
   $("profileUserEmail").textContent = currentUser.email;
+  getUserName().then((userName) => {
+    $("profileUserName").textContent = userName;
+  });
+  
 }
 
 // =============================================================================
