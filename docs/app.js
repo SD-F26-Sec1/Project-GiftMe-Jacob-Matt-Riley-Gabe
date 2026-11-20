@@ -12,7 +12,7 @@ import {
   reauthenticateWithCredential,
   updatePassword,
   connectAuthEmulator
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+} from 'firebase/auth';
 import {
   getFirestore,
   collection,
@@ -30,7 +30,7 @@ import {
   arrayUnion,
   arrayRemove,
   connectFirestoreEmulator
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+} from 'firebase/firestore';
 import { firebaseConfig } from "./firebase-config.js";
 
 // ---- tiny helpers -----------------------------------------------------------
@@ -49,10 +49,10 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 
 //---- Connect to emulator if running-------------------------------------------
-if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
-  connectAuthEmulator(auth, "http://localhost:9099");
-  connectFirestoreEmulator(db, "localhost", 8080);
-}
+// if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
+//   connectAuthEmulator(auth, "http://localhost:9099");
+//   connectFirestoreEmulator(db, "localhost", 8080);
+// }
 
 
 
