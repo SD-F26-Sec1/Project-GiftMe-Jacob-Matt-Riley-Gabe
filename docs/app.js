@@ -453,6 +453,7 @@ function showProfileView(){
   show($("profileView"));   
   
   getUserName().then((userName) => {
+    $("profileHeader").textContent = `${userName ?? "User"}'s Wishlists`
     $("profileListsHeader").textContent = `${userName ?? "User"}'s Wishlists`
   });
 

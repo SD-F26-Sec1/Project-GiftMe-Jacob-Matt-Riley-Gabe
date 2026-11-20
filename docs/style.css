@@ -32,6 +32,13 @@ body {
 }
 .logo { font-weight: 700; font-size: 1.2rem; color: var(--accent); text-decoration: none; }
 .userbar { display: flex; align-items: center; gap: 12px; font-size: 0.9rem; }
+.profiletop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
 
 main { max-width: 640px; margin: 24px auto; padding: 0 16px; }
 
