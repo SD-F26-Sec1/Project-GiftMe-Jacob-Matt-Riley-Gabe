@@ -19,6 +19,7 @@ import {
   addDoc,
   getDoc,
   setDoc,
+  updateDoc,
   deleteDoc,
   query,
   where,
@@ -558,6 +559,36 @@ $("changePasswordForm").addEventListener("submit", async (e) => {
     show($("changePasswordError"));
   }
   
+});
+
+$("changeUsernameForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  show($("changeUsernameError"), false);
+  if (!currentUser || currentUser.isAnonymous) return;
+
+  const newUsername = $("newUsername").value.trim();
+
+  //Test if alphanumeric + '_'
+  if (!/^\w+$/.test(newUsername)){
+    $("changeUsernameError").textContent = "Username must contain only 'a-z', '0-9, or '_'";
+    show($("changeUsernameError"));
+    return;
+  }
+
+  const ref = doc(db, "users", currentUser.uid);
+  try{
+    await updateDoc(ref, {"username": newUsername});
+  }
+  catch (err){
+    console.error("Error changing username: ",err);
+    let errMessage = friendlyAuthError(err);
+    $("changeUsernameError").textContent = errMessage;
+    show($("changeUsernameError"));
+
+  }
+  
+
+  render();
 });
 // ---- shared error display ---------------------------------------------------
 function showError(message) {

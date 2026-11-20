@@ -119,16 +119,16 @@
         <h2 id="profileUserName"></h2>
         <h2 id="profileUserEmail"></h2>
 
-        <form id="changeUserNameForm">
+        <form id="changeUsernameForm">
           <label>Change Username
-            <input id="newUsername" type="text" minLength="5" required/>
+            <input id="newUsername" type="text" minLength="5" maxlength="30" required/>
           </label>
           <div class="row">
-            <button type="submit" id="changeUserNameBtn">Change Username</button>
+            <button type="submit" id="changeUsernameBtn">Change Username</button>
           </div>
         </form>
 
-        <div style="margin-bottom: 20px;"></div>
+        <div style="margin-bottom: 20px;"><p id="changeUsernameError" class="error hidden"></p></div>
 
         <form id="changePasswordForm">
           
