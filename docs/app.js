@@ -117,7 +117,7 @@ function renderHeader() {
   show($("userbar"), signedIn);
   show($("upgradeBtn"), isGuest && !upgradeMode);
   show($("signInLink"), !signedIn && !!listId);   // viewers of a shared link
-  const ref = doc(db, "users", currentUser.uid);
+  
   
   $("userLink").textContent = isGuest ? "Guest" : "User";
   //Get username and set profile link
@@ -453,7 +453,7 @@ function showProfileView(){
   show($("profileView"));   
   
   getUserName().then((userName) => {
-    $("profileHeader").textContent = `${userName ?? "User"}'s Wishlists`
+    $("profileListsHeader").textContent = `${userName ?? "User"}'s Wishlists`
   });
 
   // Get linked user's lists
