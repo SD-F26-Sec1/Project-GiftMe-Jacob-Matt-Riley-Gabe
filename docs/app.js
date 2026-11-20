@@ -26,6 +26,8 @@ import {
   orderBy,
   onSnapshot,
   serverTimestamp,
+  arrayUnion,
+  arrayRemove,
   connectFirestoreEmulator
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
@@ -67,6 +69,7 @@ let currentUser = null;   // Firebase user object, or null if signed out
 let upgradeMode = false;  // true while a guest is converting to a real account
 let authMode = "signin";
 let unsubscribers = [];   // functions that stop our live listeners
+let isFriend = false;   // is the profile being viewed already in my friends array?
 
 function stopListening() {
   unsubscribers.forEach((stop) => stop());
@@ -456,10 +459,17 @@ function showProfileView(){
   show($("profileView"));
   const signedIn = !!currentUser;
   const isGuest = signedIn && auth.currentUser.isAnonymous;
-  if(auth.currentUser.uid != linkedUserId && !isGuest){
-    show($("addFriendBtn"));
-  }
+  const canFriend = !!currentUser && !isGuest && currentUser.uid !== linkedUserId;
+  show($("addFriendBtn"), canFriend);
 
+  if (canFriend) {
+    getUserFriendsArray(currentUser.uid)
+      .then((friends) => {
+        isFriend = friends.includes(linkedUserId);
+        $("addFriendBtn").textContent = isFriend ? "Remove Friend" : "Add Friend";
+      })
+      .catch((err) => console.error("Couldn't load friends:", err));
+  }
   
   getUserName(linkedUserId).then((userName) => {
     $("profileHeader").textContent = `${userName ?? "User"}`
@@ -601,10 +611,37 @@ $("changeUsernameForm").addEventListener("submit", async (e) => {
   render();
 });
 
-$("addFriendBtn").addEventListener("click", async (e) => {
-  e.preventDefault();
+//Get user friends array from firestore
+async function getUserFriendsArray(uid) {
+  const snap = await getDoc(doc(db, "users", uid));
+  return snap.exists() ? (snap.data().friends ?? []) : [];
+}
 
-});
+$("addFriendBtn").addEventListener("click", async (e) => {
+  if (!currentUser || currentUser.isAnonymous) return;
+  if (!linkedUserId || linkedUserId === currentUser.uid) return;
+
+  const btn = $("addFriendBtn");
+  const ref = doc(db, "users", currentUser.uid);
+  btn.disabled = true;   // stop double-clicks while the writing
+
+  try {
+    if (isFriend) {
+      await updateDoc(ref, { friends: arrayRemove(linkedUserId) });
+      isFriend = false;
+    } else {
+      await updateDoc(ref, { friends: arrayUnion(linkedUserId) });
+      isFriend = true;
+    }
+    btn.textContent = isFriend ? "Remove Friend" : "Add Friend";
+  } catch (err) {
+    console.error("Error updating friends list", err);
+    showError("Couldn't update your friends list: " + err.message);
+  } finally {
+    btn.disabled = false;
+  }
+});  
+
 // ---- shared error display ---------------------------------------------------
 function showError(message) {
   $("listError").textContent = message;
