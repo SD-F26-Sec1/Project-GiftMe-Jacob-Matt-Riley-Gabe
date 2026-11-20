@@ -10,14 +10,16 @@ import {
   EmailAuthProvider,
   linkWithCredential,
   reauthenticateWithCredential,
-  updatePassword
-} from 'firebase/auth';
-
+  updatePassword,
+  connectAuthEmulator
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   getFirestore,
   collection,
   doc,
   addDoc,
+  getDoc,
+  setDoc,
   updateDoc,
   deleteDoc,
   query,
@@ -25,8 +27,10 @@ import {
   orderBy,
   onSnapshot,
   serverTimestamp,
-} from 'firebase/firestore';
-
+  arrayUnion,
+  arrayRemove,
+  connectFirestoreEmulator
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 
 // ---- tiny helpers -----------------------------------------------------------
@@ -44,6 +48,13 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
+//---- Connect to emulator if running-------------------------------------------
+if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
+  connectAuthEmulator(auth, "http://localhost:9099");
+  connectFirestoreEmulator(db, "localhost", 8080);
+}
+
+
 
 // ---- page state -------------------------------------------------------------
 // Which wishlist is the URL pointing at?   https://site/?list=abc123  ->  "abc123"
@@ -59,6 +70,7 @@ let currentUser = null;   // Firebase user object, or null if signed out
 let upgradeMode = false;  // true while a guest is converting to a real account
 let authMode = "signin";
 let unsubscribers = [];   // functions that stop our live listeners
+let isFriend = false;   // is the profile being viewed already in my friends array?
 
 function stopListening() {
   unsubscribers.forEach((stop) => stop());
@@ -103,6 +115,14 @@ function render() {
   else {
     showHomeView();
   }
+
+}
+
+async function getUserName(userid){
+  const ref = doc(db, "users", userid);
+  const snap = await getDoc(ref);
+  return snap.exists() ? snap.data().username : undefined;
+
 }
 
 function renderHeader() {
@@ -112,16 +132,52 @@ function renderHeader() {
   show($("upgradeBtn"), isGuest && !upgradeMode);
   show($("signInLink"), !signedIn && !!listId);   // viewers of a shared link
   
-  $("userLink").textContent = isGuest ? "Guest" : currentUser?.email ?? "";
+  
+  $("userLink").textContent = isGuest ? "Guest" : "User";
+  //Get username and set profile link
+  if (signedIn){
+    getUserName(currentUser.uid).then((userName) => {
+    $("userLink").textContent = isGuest ? "Guest" : userName ?? "User";
+  });  
+  }
+  
+  
   if (signedIn && !isGuest) $("userLink").href = `?uid=${currentUser.uid}`;
   else $("userLink").href = "./";
 
   show($("settingsLink"), signedIn && !isGuest);
 }
 
+//Check if user has user document. If not create it.
+async function ensureUserDoc(){  
+  const signedIn = !!currentUser;
+  const isGuest = signedIn && currentUser.isAnonymous;
+  if (!signedIn || isGuest) return;
+
+  try {
+    const ref = doc(db, "users", currentUser.uid);
+    const userDoc = await getDoc(ref);
+    if (!userDoc.exists()){
+      const newUsername = "User" + currentUser.uid.slice(0,5);
+
+      await setDoc(ref, {"username": newUsername});
+    }
+  }
+  catch (err){
+    console.error("Error checking user doc", err);
+  }
+  
+}
+
+
+
 // Firebase reacts to sign-in state changes by calling this function. It also
 // fires once at startup, after Firebase has restored any previous session.
-onAuthStateChanged(auth, () => render());
+onAuthStateChanged(auth, () => {
+  render();
+  ensureUserDoc();
+}
+);
 
 // =============================================================================
 // VIEW 1: SIGN IN / SIGN UP / GUEST
@@ -201,6 +257,7 @@ async function handleEmailAuth(mode) {
       await linkWithCredential(auth.currentUser, credential);
       upgradeMode = false;
       render();   // linking doesn't trigger onAuthStateChanged, so redraw by hand
+      ensureUserDoc();
     } else {
       await createUserWithEmailAndPassword(auth, email, password);
     }
@@ -433,7 +490,13 @@ function showProfileSettingsView() {
 
   show($("profileSettingsView"));
 
+  
+
   $("profileUserEmail").textContent = currentUser.email;
+  getUserName(currentUser.uid).then((userName) => {
+    $("profileUserName").textContent = userName;
+  });
+  
 }
 
 // =============================================================================
@@ -441,13 +504,35 @@ function showProfileSettingsView() {
 // =============================================================================
 function showProfileView(){
 
-  show($("profileView"));   
+  isFriend = false;
+  $("addFriendBtn").textContent = "Add Friend";
+
+  show($("profileView"));
+  const signedIn = !!currentUser;
+  const isGuest = signedIn && auth.currentUser.isAnonymous;
+  const canFriend = !!currentUser && !isGuest && currentUser.uid !== linkedUserId;
+  show($("addFriendBtn"), canFriend);
+
+  if (canFriend) {
+    getUserFriendsArray(currentUser.uid)
+      .then((friends) => {
+        isFriend = friends.includes(linkedUserId);
+        $("addFriendBtn").textContent = isFriend ? "Remove Friend" : "Add Friend";
+      })
+      .catch((err) => console.error("Couldn't load friends:", err));
+  }
+  
+  getUserName(linkedUserId).then((userName) => {
+    $("profileHeader").textContent = `${userName ?? "User"}`
+    $("profileListsHeader").textContent = `${userName ?? "User"}'s Wishlists`
+  });
 
   // Get linked user's lists
   const userListsQuery = query(
     collection(db, "lists"),
     where("ownerId", "==", linkedUserId)
   );
+  
 
   const stop = onSnapshot(
     userListsQuery,
@@ -598,6 +683,68 @@ document.addEventListener("submit", async (e) => {
     modal(false, "");
   }
 });
+
+
+$("changeUsernameForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  show($("changeUsernameError"), false);
+  if (!currentUser || currentUser.isAnonymous) return;
+
+  const newUsername = $("newUsername").value.trim();
+
+  //Test if alphanumeric + '_'
+  if (!/^\w+$/.test(newUsername)){
+    $("changeUsernameError").textContent = "Username must contain only 'a-z', '0-9, or '_'";
+    show($("changeUsernameError"));
+    return;
+  }
+
+  const ref = doc(db, "users", currentUser.uid);
+  try{
+    await updateDoc(ref, {"username": newUsername});
+  }
+  catch (err){
+    console.error("Error changing username: ",err);
+    let errMessage = friendlyAuthError(err);
+    $("changeUsernameError").textContent = errMessage;
+    show($("changeUsernameError"));
+
+  }
+  
+
+  render();
+});
+
+//Get user friends array from firestore
+async function getUserFriendsArray(uid) {
+  const snap = await getDoc(doc(db, "users", uid));
+  return snap.exists() ? (snap.data().friends ?? []) : [];
+}
+
+$("addFriendBtn").addEventListener("click", async (e) => {
+  if (!currentUser || currentUser.isAnonymous) return;
+  if (!linkedUserId || linkedUserId === currentUser.uid) return;
+
+  const btn = $("addFriendBtn");
+  const ref = doc(db, "users", currentUser.uid);
+  btn.disabled = true;   // stop double-clicks while the writing
+
+  try {
+    if (isFriend) {
+      await updateDoc(ref, { friends: arrayRemove(linkedUserId) });
+      isFriend = false;
+    } else {
+      await updateDoc(ref, { friends: arrayUnion(linkedUserId) });
+      isFriend = true;
+    }
+    btn.textContent = isFriend ? "Remove Friend" : "Add Friend";
+  } catch (err) {
+    console.error("Error updating friends list", err);
+    showError("Couldn't update your friends list: " + err.message);
+  } finally {
+    btn.disabled = false;
+  }
+});  
 
 // ---- shared error display ---------------------------------------------------
 function showError(message) {
