@@ -76,7 +76,7 @@ label {
   color: var(--muted); 
 }
 
-input[type="text"], input[type="email"], input[type="password"], input[type="url"] {
+input[type="text"], input[type="email"], input[type="password"], input[type="url"], input[type="number"] {
   display: block;
   width: 100%;
   padding: 10px 12px;
