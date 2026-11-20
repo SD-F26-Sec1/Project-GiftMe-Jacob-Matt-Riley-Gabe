@@ -436,6 +436,20 @@ function showProfileView(){
     where("ownerId", "==", linkedUserId)
   );
 
+  const ref = doc(db, "users", currentUser.uid);
+  
+
+  getDoc(ref).then((snap) => {
+    if (snap.exists()){
+      const userName = snap.data().username;
+      $("profileHeader").textContent = `${userName}'s Wishlists`
+    }
+    
+      
+  });
+
+  
+
   const stop = onSnapshot(
     userListsQuery,
     (snapshot) => {
