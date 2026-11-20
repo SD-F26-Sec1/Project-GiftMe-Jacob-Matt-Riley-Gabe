@@ -103,6 +103,13 @@ function render() {
 
 }
 
+async function getUserName(){
+  const ref = doc(db, "users", currentUser.uid);
+  const snap = await getDoc(ref);
+  return snap.exists() ? snap.data().username : undefined;
+
+}
+
 function renderHeader() {
   const signedIn = !!currentUser;
   const isGuest = signedIn && currentUser.isAnonymous;
@@ -112,14 +119,8 @@ function renderHeader() {
   const ref = doc(db, "users", currentUser.uid);
   
   $("userLink").textContent = isGuest ? "Guest" : "User";
-  //Get username
-  let userName
-  getDoc(ref).then((snap) => {
-    
-    if (snap.exists()){
-      userName = snap.data().username;
-      
-    }
+  //Get username and set profile link
+  getUserName().then((userName) => {
     $("userLink").textContent = isGuest ? "Guest" : userName ?? "User";
   });
   
@@ -149,6 +150,8 @@ async function ensureUserDoc(){
   }
   
 }
+
+
 
 // Firebase reacts to sign-in state changes by calling this function. It also
 // fires once at startup, after Firebase has restored any previous session.
@@ -432,6 +435,8 @@ function showProfileSettingsView() {
 
   show($("profileSettingsView"));
 
+  
+
   $("profileUserEmail").textContent = currentUser.email;
 }
 
@@ -441,13 +446,8 @@ function showProfileSettingsView() {
 function showProfileView(){
 
   show($("profileView"));   
-
-  const ref = doc(db, "users", currentUser.uid);
-  getDoc(ref).then((snap) => {
-    let userName
-    if (snap.exists()){
-      userName = snap.data().username;
-    }
+  
+  getUserName().then((userName) => {
     $("profileHeader").textContent = `${userName ?? "User"}'s Wishlists`
   });
 
