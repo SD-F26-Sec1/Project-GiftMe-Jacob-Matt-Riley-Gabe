@@ -507,6 +507,7 @@ function showProfileView(){
   getUserName(linkedUserId).then((userName) => {
     $("profileHeader").textContent = `${userName ?? "User"}`
     $("profileListsHeader").textContent = `${userName ?? "User"}'s Wishlists`
+    $("profileFriendsListHeader").textContent = `${userName ?? "User"}'s Friends`
   });
 
   // Get linked user's lists
@@ -542,6 +543,30 @@ function showProfileView(){
   );
 
   unsubscribers.push(stop);
+
+  getUserFriendsArray(linkedUserId).then (friendsArray => {
+    console.log(friendsArray.length);
+    if (friendsArray.length == 0){
+      show($("noUserFriends"), true);
+    }
+    else {
+      const ul = $("userFriendsList");
+      ul.replaceChildren();
+      friendsArray.forEach((friend) => {
+        const li = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = `?uid=${friend}`;
+        link.textContent = "User";      // shown until the name loads
+        getUserName(friend)
+          .then((name) => { if (name) link.textContent = name; })
+          .catch((err) => console.error("friend name:", err));
+        li.append(link);
+        ul.append(li);
+      });
+    }
+  });
+  
+  
   
 }
 
