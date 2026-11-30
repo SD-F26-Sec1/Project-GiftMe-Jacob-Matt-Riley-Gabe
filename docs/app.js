@@ -614,10 +614,6 @@ document.addEventListener("submit", async (e) => {
     modal(false, "");
   }
 
-  $("importItemsBtn").addEventListener("click", () => {
-    $("importItemsFile").click();
-  });
-
   if (e.target.name === "auth") {
     handleEmailAuth(upgradeMode ? "signup" : authMode);
   }
@@ -720,12 +716,34 @@ $("importItemsFile").addEventListener("change", async (e) => {
   const file = e.target.files[0];
   if (!file) return;
 
+  let importedCount = 0;
   try {
+    show($("listError"), false);
+    show($("importStatus"), false);
     parsedImportItems = parseImportFile(file.name, await file.text());
-    console.table(parsedImportItems);
-    console.info(`Parsed ${parsedImportItems.length} items from ${file.name}.`);
+    if (parsedImportItems.length === 0) {
+      throw new Error("The file contains no items with a name.");
+    }
+
+    for (const item of parsedImportItems) {
+      await addDoc(collection(db, "lists", listId, "items"), {
+        text: item.text,
+        itemLink: item.itemLink || null,
+        imageUrl: item.imageUrl || null,
+        createdAt: serverTimestamp(),
+      });
+      importedCount++;
+    }
+
+    $("importStatus").textContent = `Imported ${importedCount} items.`;
+    show($("importStatus"));
+    parsedImportItems = [];
   } catch (err) {
-    showError(`Couldn't parse import file: ${err.message}`);
+    if (importedCount > 0) {
+      $("importStatus").textContent = `Imported ${importedCount} items before the import stopped.`;
+      show($("importStatus"));
+    }
+    showError(`Couldn't import file: ${err.message}`);
   } finally {
     e.target.value = "";
   }
