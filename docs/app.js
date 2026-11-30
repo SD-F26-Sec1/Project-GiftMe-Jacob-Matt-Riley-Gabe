@@ -115,14 +115,15 @@ function parseDelimitedText(text, delimiter) {
 function parseImportFile(fileName, text) {
   const extension = fileName.split(".").pop().toLowerCase();
   const contents = text.replace(/^\uFEFF/, "");
-  const columns = ["item_number", "name", "item_link", "image_url"];
+  const columns = ["item_number", "name", "item_link", "image_url", "price"];
+  const requiredColumns = columns.slice(0, 4);
   let rows;
-  let indexes = [0, 1, 2, 3];
+  let indexes = [0, 1, 2, 3, 4];
 
   if (extension === "csv") {
     rows = parseDelimitedText(contents, ",");
     const header = (rows.shift() || []).map((value) => value.trim().toLowerCase());
-    if (!columns.every((column) => header.includes(column))) {
+    if (!requiredColumns.every((column) => header.includes(column))) {
       throw new Error("CSV header must include item_number,name,item_link,image_url.");
     }
     indexes = columns.map((column) => header.indexOf(column));
@@ -131,7 +132,9 @@ function parseImportFile(fileName, text) {
       .split(/\r\n|\r|\n/)
       .filter((line) => line.trim() !== "")
       .map((line) => line.split("\t"));
-    if (rows[0]?.map((value) => value.trim().toLowerCase()).join(",") === columns.join(",")) {
+    if (requiredColumns.every((column, index) =>
+      rows[0]?.[index]?.trim().toLowerCase() === column
+    )) {
       rows.shift();
     }
   } else {
@@ -146,9 +149,16 @@ function parseImportFile(fileName, text) {
         text: value(indexes[1]),
         itemLink: value(indexes[2]),
         imageUrl: value(indexes[3]),
+        itemPrice: value(indexes[4]),
       };
     })
-    .filter((item) => item.text);
+    .filter((item) => item.text)
+    .map((item) => {
+      if (item.itemPrice && (!Number.isFinite(Number(item.itemPrice)) || Number(item.itemPrice) < 0)) {
+        throw new Error(`Price for "${item.text}" must be a non-negative number.`);
+      }
+      return item;
+    });
 }
 
 
@@ -394,6 +404,11 @@ function showListView() {
       }
 
       li.append(text);
+      if (item.itemPrice) {
+        const price = document.createElement("span");
+        price.textContent = `$${item.itemPrice}`;
+        li.append(price);
+      }
 
       if (isOwner) {
         const edit = document.createElement("button");
@@ -414,6 +429,10 @@ function showListView() {
           <span>
             <label for="itemImageUrl">Image URL</label>
             <input id="itemImageUrl" type="url" name="itemImageUrl" maxlength="2048" value="${item.imageUrl}" placeholder="Image URL (optional)">
+          </span>
+          <span>
+            <label for="itemPrice">Price</label>
+            <input id="itemPrice" type="number" name="itemPrice" step="0.01" min="0" value="${item.itemPrice || ""}" placeholder="Price (optional)">
           </span>
           <div class="row">
             <button type="submit">Save</button>
@@ -474,7 +493,7 @@ function showListView() {
   const stopItems = onSnapshot(
     query(collection(db, "lists", listId, "items"), orderBy("createdAt")),
     (snapshot) => {
-      items = snapshot.docs.map((d) => ({ id: d.id, itemLink: d.data().itemLink || "", text: d.data().text, imageUrl: d.data().imageUrl || "", }));
+      items = snapshot.docs.map((d) => ({ id: d.id, itemLink: d.data().itemLink || "", text: d.data().text, imageUrl: d.data().imageUrl || "", itemPrice: d.data().itemPrice || null }));
       paintItems();
     },
     (err) => showError("Couldn't load the items: " + err.message)
@@ -594,6 +613,7 @@ document.addEventListener("submit", async (e) => {
     const text = e.target.itemText.value.trim();
     const itemLink = e.target.itemLink.value.trim();
     const imageUrl = e.target.itemImageUrl.value.trim();
+    const itemPrice = e.target.itemPrice.value.trim();
     if (!text) return;
     if (imageUrl && !isSafeImageUrl(imageUrl)) {
       showError("Image URL must use http or https.");
@@ -605,6 +625,7 @@ document.addEventListener("submit", async (e) => {
         text,
         itemLink: itemLink || null,
         imageUrl : imageUrl || null,
+        itemPrice: itemPrice || null,
         createdAt: serverTimestamp(),
       });
     } catch (err) {
@@ -638,6 +659,7 @@ document.addEventListener("submit", async (e) => {
     const text = e.target.itemText.value.trim();
     const itemLink = e.target.itemLink.value.trim();
     const imageUrl = e.target.itemImageUrl.value.trim();
+    const itemPrice = e.target.itemPrice.value.trim();
     if (!text) return;
     if (imageUrl && !isSafeImageUrl(imageUrl)) {
       showError("Image URL must use http or https.");
@@ -648,6 +670,7 @@ document.addEventListener("submit", async (e) => {
         text,
         itemLink: itemLink || null,
         imageUrl: imageUrl || null,
+        itemPrice: itemPrice || null,
       });
     } catch (err) {
       showError("Couldn't update that item: " + err.message);
@@ -699,6 +722,10 @@ document.addEventListener("click", (e) => {
             <label for="itemImageUrl">Image URL</label>
             <input id="itemImageUrl" type="url" name="itemImageUrl" maxlength="2048" placeholder="Image URL (optional)">
           </span>
+          <span>
+            <label for="itemPrice">Price</label>
+            <input id="itemPrice" type="number" name="itemPrice" step="0.01" min="0" placeholder="Price (optional)">
+          </span>
           <div class="row">
             <button type="submit">Add</button>
             <button type="button" class="secondary cancel">Cancel</button>
@@ -730,6 +757,7 @@ $("importItemsFile").addEventListener("change", async (e) => {
         text: item.text,
         itemLink: item.itemLink || null,
         imageUrl: item.imageUrl || null,
+        itemPrice: item.itemPrice || null,
         createdAt: serverTimestamp(),
       });
       importedCount++;
