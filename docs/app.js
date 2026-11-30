@@ -477,12 +477,6 @@ function showListView() {
         li.append(price);
       }
 
-      if (item.itemPrice) {
-        const price = document.createElement("span");
-        price.textContent = `$${item.itemPrice}`;
-        li.append(price);
-      }
-
       if (isOwner) {
         const edit = document.createElement("button");
         edit.className = "edit";
