@@ -786,7 +786,7 @@ document.addEventListener("submit", async (e) => {
     const itemLink = e.target.itemLink.value.trim();
     const itemPrice = e.target.itemPrice.value.trim();
     const imageUrl = e.target.itemImageUrl.value.trim();
-    const itemPrice = e.target.itemPrice.value.trim();
+    
     if (!text) return;
     if (imageUrl && !isSafeImageUrl(imageUrl)) {
       showError("Image URL must use http or https.");
