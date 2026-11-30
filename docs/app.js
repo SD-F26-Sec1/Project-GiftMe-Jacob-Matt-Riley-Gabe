@@ -70,6 +70,7 @@ let currentUser = null;   // Firebase user object, or null if signed out
 let upgradeMode = false;  // true while a guest is converting to a real account
 let authMode = "signin";
 let unsubscribers = [];   // functions that stop our live listeners
+let parsedImportItems = [];
 let isFriend = false;   // is the profile being viewed already in my friends array?
 
 function stopListening() {
@@ -86,6 +87,95 @@ function isSafeImageUrl(value) {
     return false;
   }
 }
+
+function parseDelimitedText(text, delimiter) {
+  const rows = [];
+  let row = [];
+  let field = "";
+  let quoted = false;
+
+  const finishRow = () => {
+    row.push(field);
+    if (row.some((value) => value.trim() !== "")) rows.push(row);
+    row = [];
+    field = "";
+  };
+
+  for (let i = 0; i < text.length; i++) {
+    const character = text[i];
+    if (character === '"') {
+      if (quoted && text[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (character === delimiter && !quoted) {
+      row.push(field);
+      field = "";
+    } else if ((character === "\n" || character === "\r") && !quoted) {
+      finishRow();
+      if (character === "\r" && text[i + 1] === "\n") i++;
+    } else {
+      field += character;
+    }
+  }
+
+  if (quoted) throw new Error("A quoted CSV field was not closed.");
+  if (field !== "" || row.length > 0) finishRow();
+  return rows;
+}
+
+
+function parseImportFile(fileName, text) {
+  const extension = fileName.split(".").pop().toLowerCase();
+  const contents = text.replace(/^\uFEFF/, "");
+  const columns = ["item_number", "name", "item_link", "image_url", "price"];
+  const requiredColumns = columns.slice(0, 4);
+  let rows;
+  let indexes = [0, 1, 2, 3, 4];
+
+  if (extension === "csv") {
+    rows = parseDelimitedText(contents, ",");
+    const header = (rows.shift() || []).map((value) => value.trim().toLowerCase());
+    if (!requiredColumns.every((column) => header.includes(column))) {
+      throw new Error("CSV header must include item_number,name,item_link,image_url.");
+    }
+    indexes = columns.map((column) => header.indexOf(column));
+  } else if (extension === "txt") {
+    rows = contents
+      .split(/\r\n|\r|\n/)
+      .filter((line) => line.trim() !== "")
+      .map((line) => line.split("\t"));
+    if (requiredColumns.every((column, index) =>
+      rows[0]?.[index]?.trim().toLowerCase() === column
+    )) {
+      rows.shift();
+    }
+  } else {
+    throw new Error("Choose a .csv or .txt file.");
+  }
+
+  return rows
+    .map((row) => {
+      const value = (index) => (row[index] || "").trim();
+      return {
+        itemNumber: value(indexes[0]),
+        text: value(indexes[1]),
+        itemLink: value(indexes[2]),
+        imageUrl: value(indexes[3]),
+        itemPrice: value(indexes[4]),
+      };
+    })
+    .filter((item) => item.text)
+    .map((item) => {
+      if (item.itemPrice && (!Number.isFinite(Number(item.itemPrice)) || Number(item.itemPrice) < 0)) {
+        throw new Error(`Price for "${item.text}" must be a non-negative number.`);
+      }
+      return item;
+    });
+}
+
 
 // =============================================================================
 // ROUTER: decides which view to show. Runs at startup and after any change in
@@ -381,6 +471,11 @@ function showListView() {
       }
 
       li.append(text);
+      if (item.itemPrice) {
+        const price = document.createElement("span");
+        price.textContent = `$${item.itemPrice}`;
+        li.append(price);
+      }
 
       if (item.itemPrice) {
         const price = document.createElement("span");
@@ -398,7 +493,7 @@ function showListView() {
           <input type="hidden" name="itemId" value="${item.id}">
           <span>
             <label for="itemName">Name</label>
-            <input id="itemName" name="itemText" type="text" maxlength="64" value="${item.text}" required>
+            <input id="itemName" name="itemText" type="text" maxlength="200" value="${item.text}" required>
           </span>
           <span>
             <label for="itemLink">Item Link</label>
@@ -443,6 +538,7 @@ function showListView() {
         $("listOwnerNote").textContent = "This link may be wrong, or the list was removed.";
         show($("shareBox"), false);
         show($("addItemBtn"), false);
+        show($("importItemsBtn"), false);
         show($("noItems"), false);
         return;
       }
@@ -459,6 +555,7 @@ function showListView() {
       $("shareLink").value = `${location.origin}${location.pathname}?list=${listId}`;
       show($("shareBox"), isOwner);
       show($("addItemBtn"), isOwner);
+      show($("importItemsBtn"), isOwner);
       show($("backLink"), !!currentUser);
       paintItems();
     },
@@ -689,6 +786,7 @@ document.addEventListener("submit", async (e) => {
     const itemLink = e.target.itemLink.value.trim();
     const itemPrice = e.target.itemPrice.value.trim();
     const imageUrl = e.target.itemImageUrl.value.trim();
+    
     if (!text) return;
     if (imageUrl && !isSafeImageUrl(imageUrl)) {
       showError("Image URL must use http or https.");
@@ -823,5 +921,47 @@ document.addEventListener("click", (e) => {
           </div>
         </form>
     `);
+  }
+});
+
+$("importItemsBtn").addEventListener("click", () => {
+  $("importItemsFile").click();
+});
+
+$("importItemsFile").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  let importedCount = 0;
+  try {
+    show($("listError"), false);
+    show($("importStatus"), false);
+    parsedImportItems = parseImportFile(file.name, await file.text());
+    if (parsedImportItems.length === 0) {
+      throw new Error("The file contains no items with a name.");
+    }
+
+    for (const item of parsedImportItems) {
+      await addDoc(collection(db, "lists", listId, "items"), {
+        text: item.text,
+        itemLink: item.itemLink || null,
+        imageUrl: item.imageUrl || null,
+        itemPrice: item.itemPrice || null,
+        createdAt: serverTimestamp(),
+      });
+      importedCount++;
+    }
+
+    $("importStatus").textContent = `Imported ${importedCount} items.`;
+    show($("importStatus"));
+    parsedImportItems = [];
+  } catch (err) {
+    if (importedCount > 0) {
+      $("importStatus").textContent = `Imported ${importedCount} items before the import stopped.`;
+      show($("importStatus"));
+    }
+    showError(`Couldn't import file: ${err.message}`);
+  } finally {
+    e.target.value = "";
   }
 });
