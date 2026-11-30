@@ -1,4 +1,5 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { initializeApp } from 'firebase/app';
+
 import {
   getAuth,
   onAuthStateChanged,
@@ -9,13 +10,16 @@ import {
   EmailAuthProvider,
   linkWithCredential,
   reauthenticateWithCredential,
-  updatePassword
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+  updatePassword,
+  connectAuthEmulator
+} from 'firebase/auth';
 import {
   getFirestore,
   collection,
   doc,
   addDoc,
+  getDoc,
+  setDoc,
   updateDoc,
   deleteDoc,
   query,
@@ -23,7 +27,10 @@ import {
   orderBy,
   onSnapshot,
   serverTimestamp,
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+  arrayUnion,
+  arrayRemove,
+  connectFirestoreEmulator
+} from 'firebase/firestore';
 import { firebaseConfig } from "./firebase-config.js";
 
 // ---- tiny helpers -----------------------------------------------------------
@@ -41,6 +48,13 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
+//---- Connect to emulator if running-------------------------------------------
+// if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
+//   connectAuthEmulator(auth, "http://localhost:9099");
+//   connectFirestoreEmulator(db, "localhost", 8080);
+// }
+
+
 
 // ---- page state -------------------------------------------------------------
 // Which wishlist is the URL pointing at?   https://site/?list=abc123  ->  "abc123"
@@ -57,6 +71,7 @@ let upgradeMode = false;  // true while a guest is converting to a real account
 let authMode = "signin";
 let unsubscribers = [];   // functions that stop our live listeners
 let parsedImportItems = [];
+let isFriend = false;   // is the profile being viewed already in my friends array?
 
 function stopListening() {
   unsubscribers.forEach((stop) => stop());
@@ -180,6 +195,14 @@ function render() {
   else {
     showHomeView();
   }
+
+}
+
+async function getUserName(userid){
+  const ref = doc(db, "users", userid);
+  const snap = await getDoc(ref);
+  return snap.exists() ? snap.data().username : undefined;
+
 }
 
 function renderHeader() {
@@ -189,16 +212,52 @@ function renderHeader() {
   show($("upgradeBtn"), isGuest && !upgradeMode);
   show($("signInLink"), !signedIn && !!listId);   // viewers of a shared link
   
-  $("userLink").textContent = isGuest ? "Guest" : currentUser?.email ?? "";
+  
+  $("userLink").textContent = isGuest ? "Guest" : "User";
+  //Get username and set profile link
+  if (signedIn){
+    getUserName(currentUser.uid).then((userName) => {
+    $("userLink").textContent = isGuest ? "Guest" : userName ?? "User";
+  });  
+  }
+  
+  
   if (signedIn && !isGuest) $("userLink").href = `?uid=${currentUser.uid}`;
   else $("userLink").href = "./";
 
   show($("settingsLink"), signedIn && !isGuest);
 }
 
+//Check if user has user document. If not create it.
+async function ensureUserDoc(){  
+  const signedIn = !!currentUser;
+  const isGuest = signedIn && currentUser.isAnonymous;
+  if (!signedIn || isGuest) return;
+
+  try {
+    const ref = doc(db, "users", currentUser.uid);
+    const userDoc = await getDoc(ref);
+    if (!userDoc.exists()){
+      const newUsername = "User" + currentUser.uid.slice(0,5);
+
+      await setDoc(ref, {"username": newUsername});
+    }
+  }
+  catch (err){
+    console.error("Error checking user doc", err);
+  }
+  
+}
+
+
+
 // Firebase reacts to sign-in state changes by calling this function. It also
 // fires once at startup, after Firebase has restored any previous session.
-onAuthStateChanged(auth, () => render());
+onAuthStateChanged(auth, () => {
+  render();
+  ensureUserDoc();
+}
+);
 
 // =============================================================================
 // VIEW 1: SIGN IN / SIGN UP / GUEST
@@ -278,6 +337,7 @@ async function handleEmailAuth(mode) {
       await linkWithCredential(auth.currentUser, credential);
       upgradeMode = false;
       render();   // linking doesn't trigger onAuthStateChanged, so redraw by hand
+      ensureUserDoc();
     } else {
       await createUserWithEmailAndPassword(auth, email, password);
     }
@@ -288,39 +348,46 @@ async function handleEmailAuth(mode) {
   }
 }
 
-$("authModeBtn").addEventListener("click", () => {
-  authMode = authMode === "signin" ? "signup" : "signin";
-  setAuthError("");
-  showAuthView();
-});
+document.addEventListener("click", async (e) => {
 
-$("guestBtn").addEventListener("click", async () => {
-  setAuthError("");
-  try {
-    await signInAnonymously(auth);
-  } catch (err) {
-    setAuthError(friendlyAuthError(err));
+  if (e.target.id === "authModeBtn") {
+    authMode = authMode === "signin" ? "signup" : "signin";
+    setAuthError("");
+    showAuthView();
   }
-});
 
-$("upgradeBtn").addEventListener("click", () => {
-  upgradeMode = true;
-  render();
-});
-$("cancelUpgradeBtn").addEventListener("click", () => {
-  upgradeMode = false;
-  authMode = "signin";
-  render();
-});
-
-$("signOutBtn").addEventListener("click", async () => {
-  if (currentUser?.isAnonymous &&
-      !confirm("Guests who sign out lose access to their wishlists. Sign out anyway?")) {
-    return;
+  if (e.target.id === "guestBtn") {
+    setAuthError("");
+    try {
+      await signInAnonymously(auth);
+    } catch (err) {
+      setAuthError(friendlyAuthError(err));
+    }
   }
-  upgradeMode = false;
-  authMode = "signin";
-  await signOut(auth);   // triggers onAuthStateChanged -> render()
+
+  if (e.target.id === "upgradeBtn") {
+    upgradeMode = true;
+    render();
+  }
+
+  if (e.target.id === "cancelUpgradeBtn") {
+    upgradeMode = false;
+    authMode = "signin";
+    render();
+  }
+
+  if (e.target.id === "signOutBtn") {
+    if (currentUser?.isAnonymous && !confirm("Guests who sign out lose access to their wishlists. Sign out anyway?")) {
+      return;
+    }
+    upgradeMode = false;
+    authMode = "signin";
+    await signOut(auth);   // triggers onAuthStateChanged -> render()
+  }
+
+  if (e.target.id === "autofill") {
+    //wait until we setup backend
+  }
 });
 
 // =============================================================================
@@ -395,6 +462,12 @@ function showListView() {
 
       li.append(text);
 
+      if (item.itemPrice) {
+        const price = document.createElement("span");
+        price.textContent = `$${item.itemPrice}`;
+        li.append(price);
+      }
+
       if (isOwner) {
         const edit = document.createElement("button");
         edit.className = "edit";
@@ -414,6 +487,10 @@ function showListView() {
           <span>
             <label for="itemImageUrl">Image URL</label>
             <input id="itemImageUrl" type="url" name="itemImageUrl" maxlength="2048" value="${item.imageUrl}" placeholder="Image URL (optional)">
+          </span>
+          <span>
+            <label for="itemPrice">Price</label>
+            <input id="itemPrice" type="number" name="itemPrice" step="0.01" min="0" value="${item.itemPrice || ""}" placeholder="Price (optional)">
           </span>
           <div class="row">
             <button type="submit">Save</button>
@@ -474,7 +551,7 @@ function showListView() {
   const stopItems = onSnapshot(
     query(collection(db, "lists", listId, "items"), orderBy("createdAt")),
     (snapshot) => {
-      items = snapshot.docs.map((d) => ({ id: d.id, itemLink: d.data().itemLink || "", text: d.data().text, imageUrl: d.data().imageUrl || "", }));
+      items = snapshot.docs.map((d) => ({ id: d.id, itemLink: d.data().itemLink || "", text: d.data().text, imageUrl: d.data().imageUrl || "", itemPrice: d.data().itemPrice || null }));
       paintItems();
     },
     (err) => showError("Couldn't load the items: " + err.message)
@@ -495,7 +572,13 @@ function showProfileSettingsView() {
 
   show($("profileSettingsView"));
 
+  
+
   $("profileUserEmail").textContent = currentUser.email;
+  getUserName(currentUser.uid).then((userName) => {
+    $("profileUserName").textContent = userName;
+  });
+  
 }
 
 // =============================================================================
@@ -503,13 +586,36 @@ function showProfileSettingsView() {
 // =============================================================================
 function showProfileView(){
 
-  show($("profileView"));   
+  isFriend = false;
+  $("addFriendBtn").textContent = "Add Friend";
+
+  show($("profileView"));
+  const signedIn = !!currentUser;
+  const isGuest = signedIn && auth.currentUser.isAnonymous;
+  const canFriend = !!currentUser && !isGuest && currentUser.uid !== linkedUserId;
+  show($("addFriendBtn"), canFriend);
+
+  if (canFriend) {
+    getUserFriendsArray(currentUser.uid)
+      .then((friends) => {
+        isFriend = friends.includes(linkedUserId);
+        $("addFriendBtn").textContent = isFriend ? "Remove Friend" : "Add Friend";
+      })
+      .catch((err) => console.error("Couldn't load friends:", err));
+  }
+  
+  getUserName(linkedUserId).then((userName) => {
+    $("profileHeader").textContent = `${userName ?? "User"}`
+    $("profileListsHeader").textContent = `${userName ?? "User"}'s Wishlists`
+    $("profileFriendsListHeader").textContent = `${userName ?? "User"}'s Friends`
+  });
 
   // Get linked user's lists
   const userListsQuery = query(
     collection(db, "lists"),
     where("ownerId", "==", linkedUserId)
   );
+  
 
   const stop = onSnapshot(
     userListsQuery,
@@ -537,6 +643,30 @@ function showProfileView(){
   );
 
   unsubscribers.push(stop);
+
+  getUserFriendsArray(linkedUserId).then (friendsArray => {
+    console.log(friendsArray.length);
+    if (friendsArray.length == 0){
+      show($("noUserFriends"), true);
+    }
+    else {
+      const ul = $("userFriendsList");
+      ul.replaceChildren();
+      friendsArray.forEach((friend) => {
+        const li = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = `?uid=${friend}`;
+        link.textContent = "User";      // shown until the name loads
+        getUserName(friend)
+          .then((name) => { if (name) link.textContent = name; })
+          .catch((err) => console.error("friend name:", err));
+        li.append(link);
+        ul.append(li);
+      });
+    }
+  });
+  
+  
   
 }
 
@@ -594,6 +724,7 @@ document.addEventListener("submit", async (e) => {
     const text = e.target.itemText.value.trim();
     const itemLink = e.target.itemLink.value.trim();
     const imageUrl = e.target.itemImageUrl.value.trim();
+    const itemPrice = e.target.itemPrice.value.trim();
     if (!text) return;
     if (imageUrl && !isSafeImageUrl(imageUrl)) {
       showError("Image URL must use http or https.");
@@ -605,6 +736,7 @@ document.addEventListener("submit", async (e) => {
         text,
         itemLink: itemLink || null,
         imageUrl : imageUrl || null,
+        itemPrice: itemPrice || null,
         createdAt: serverTimestamp(),
       });
     } catch (err) {
@@ -637,6 +769,7 @@ document.addEventListener("submit", async (e) => {
     const itemId = e.target.itemId.value;
     const text = e.target.itemText.value.trim();
     const itemLink = e.target.itemLink.value.trim();
+    const itemPrice = e.target.itemPrice.value.trim();
     const imageUrl = e.target.itemImageUrl.value.trim();
     if (!text) return;
     if (imageUrl && !isSafeImageUrl(imageUrl)) {
@@ -648,6 +781,7 @@ document.addEventListener("submit", async (e) => {
         text,
         itemLink: itemLink || null,
         imageUrl: imageUrl || null,
+        itemPrice: itemPrice || null,
       });
     } catch (err) {
       showError("Couldn't update that item: " + err.message);
@@ -656,6 +790,68 @@ document.addEventListener("submit", async (e) => {
     modal(false, "");
   }
 });
+
+
+$("changeUsernameForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  show($("changeUsernameError"), false);
+  if (!currentUser || currentUser.isAnonymous) return;
+
+  const newUsername = $("newUsername").value.trim();
+
+  //Test if alphanumeric + '_'
+  if (!/^\w+$/.test(newUsername)){
+    $("changeUsernameError").textContent = "Username must contain only 'a-z', '0-9, or '_'";
+    show($("changeUsernameError"));
+    return;
+  }
+
+  const ref = doc(db, "users", currentUser.uid);
+  try{
+    await updateDoc(ref, {"username": newUsername});
+  }
+  catch (err){
+    console.error("Error changing username: ",err);
+    let errMessage = friendlyAuthError(err);
+    $("changeUsernameError").textContent = errMessage;
+    show($("changeUsernameError"));
+
+  }
+  
+
+  render();
+});
+
+//Get user friends array from firestore
+async function getUserFriendsArray(uid) {
+  const snap = await getDoc(doc(db, "users", uid));
+  return snap.exists() ? (snap.data().friends ?? []) : [];
+}
+
+$("addFriendBtn").addEventListener("click", async (e) => {
+  if (!currentUser || currentUser.isAnonymous) return;
+  if (!linkedUserId || linkedUserId === currentUser.uid) return;
+
+  const btn = $("addFriendBtn");
+  const ref = doc(db, "users", currentUser.uid);
+  btn.disabled = true;   // stop double-clicks while the writing
+
+  try {
+    if (isFriend) {
+      await updateDoc(ref, { friends: arrayRemove(linkedUserId) });
+      isFriend = false;
+    } else {
+      await updateDoc(ref, { friends: arrayUnion(linkedUserId) });
+      isFriend = true;
+    }
+    btn.textContent = isFriend ? "Remove Friend" : "Add Friend";
+  } catch (err) {
+    console.error("Error updating friends list", err);
+    showError("Couldn't update your friends list: " + err.message);
+  } finally {
+    btn.disabled = false;
+  }
+});  
 
 // ---- shared error display ---------------------------------------------------
 function showError(message) {
@@ -698,6 +894,10 @@ document.addEventListener("click", (e) => {
           <span>
             <label for="itemImageUrl">Image URL</label>
             <input id="itemImageUrl" type="url" name="itemImageUrl" maxlength="2048" placeholder="Image URL (optional)">
+          </span>
+          <span>
+            <label for="itemPrice">Price</label>
+            <input id="itemPrice" type="number" name="itemPrice" step="0.01" min="0" placeholder="Price (optional)">
           </span>
           <div class="row">
             <button type="submit">Add</button>
