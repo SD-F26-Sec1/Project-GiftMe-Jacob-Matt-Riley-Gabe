@@ -106,7 +106,13 @@
       <div class="card">
         <h3>Items</h3>
 
-        <button id="addItemBtn" class="addItem full">Add</button>
+        <div class="row item-actions">
+            <button id="addItemBtn" class="addItem">Add</button>
+            <button id="importItemsBtn" type="button" class="secondary">Import file</button>
+            <input id="importItemsFile" class="hidden" type="file"
+                  accept=".csv,.txt,text/csv,text/plain">
+        </div>
+        <p id="importStatus" class="muted small hidden" aria-live="polite"></p>
         <p id="noItems" class="muted hidden">Nothing here yet.</p>
         <ul id="items" class="plain-list"></ul>
       </div>
@@ -118,9 +124,32 @@
      <section id="profileSettingsView" class="hidden">
       <div class="card">
 
+        <h2 id="profileUserName"></h2>
         <h2 id="profileUserEmail"></h2>
 
-        <form name="changePassword "id="changePasswordForm">
+        <form id="changeUsernameForm">
+          <label>Change Username
+            <input id="newUsername" type="text" minLength="5" maxlength="30" required/>
+          </label>
+          <div class="row">
+            <button type="submit" id="changeUsernameBtn">Change Username</button>
+          </div>
+        </form>
+
+        <div style="margin-bottom: 20px;"><p id="changeUsernameError" class="error hidden"></p></div>
+
+        <form id="changeUsernameForm">
+          <label>Change Username
+            <input id="newUsername" type="text" minLength="5" maxlength="30" required/>
+          </label>
+          <div class="row">
+            <button type="submit" id="changeUsernameBtn">Change Username</button>
+          </div>
+        </form>
+
+        <div style="margin-bottom: 20px;"><p id="changeUsernameError" class="error hidden"></p></div>
+
+        <form name="changePassword" id="changePasswordForm">
           
           <label>Old Password
             <input id="oldPassword" type="password" autocomplete="current-password" minlength="8" required/>
@@ -141,15 +170,32 @@
       <p id="changePasswordError" class="error hidden"></p>
       <p id="changePasswordSuccess" class="hidden">Password Changed Successfully</p>
 
+
+
       </div>
      </section>
 
     <!-- User Profile Page -->
      <section id="profileView" class="hidden">
+
       <div class="card">
-        <h2>User's Wishlists</h2>
+        
+        <div class="profiletop">
+          <h2 id="profileHeader"></h2>
+          <button type="button" class="hidden" id="addFriendBtn" >Add Friend</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 id="profileListsHeader"></h2>
         <p id="noUserLists" class="muted hidden">User doesn't have any wishlists yet.</p>
         <ul id="userLists" class="plain-list"></ul>
+      </div>
+
+      <div class="card">
+        <h2 id="profileFriendsListHeader"></h2>
+        <p id="noUserFriends" class="muted hidden">User doesn't have any friends yet.</p>
+        <ul id="userFriendsList" class="plain-list"></ul>
       </div>
      </section>
 
