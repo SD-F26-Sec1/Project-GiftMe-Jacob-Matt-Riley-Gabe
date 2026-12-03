@@ -456,6 +456,8 @@ function showListView() {
       const li = document.createElement("li");
       const text = document.createElement("span");
       text.textContent = item.text;
+      text.className = "clickable";
+      text.addEventListener("click", () => openItemDetails(item));
       if (item.itemLink) {
         const link = document.createElement("a");
         link.href = item.itemLink;
@@ -466,6 +468,8 @@ function showListView() {
         const image = document.createElement("img");
         image.src = item.imageUrl;
         image.alt = `Image for ${item.text}`;
+        image.className = "clickable";
+        image.addEventListener("click", () => openItemDetails(item));
         image.addEventListener("error", () => image.remove(), { once: true });
         li.append(image);
       }
@@ -522,6 +526,22 @@ function showListView() {
     });
     show($("noItems"), items.length === 0);
   }
+
+// Open the pop-up showing one item's details
+function openItemDetails(item) {
+  modal(true, "");   // open the pop-up with nothing in it yet
+  const container = document.querySelector(".modal-container");
+
+  const title = document.createElement("h3");
+  title.textContent = item.text;
+  container.append(title);
+
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "secondary cancel";   // your existing click handler already closes the pop-up for "cancel"
+  close.textContent = "Close";
+  container.append(close);
+}
 
   // Listener 1: the wishlist document itself (title, owner)
   const stopList = onSnapshot(
