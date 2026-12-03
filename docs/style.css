@@ -166,3 +166,16 @@ form {
 .items-actions > button {
   flex: 1;
 }
+
+/* Item details pop-up */
+.clickable { cursor: pointer; }
+.modal-container h3 { overflow-wrap: anywhere; }
+.modal-container img {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  margin: 0 auto 12px;
+  border-radius: 8px;
+  object-fit: contain;
+}
+.modal-container a { display: block; margin-bottom: 12px; }

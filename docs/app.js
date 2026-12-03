@@ -536,6 +536,29 @@ function openItemDetails(item) {
   title.textContent = item.text;
   container.append(title);
 
+    if (item.imageUrl && isSafeImageUrl(item.imageUrl)) {
+    const image = document.createElement("img");
+    image.src = item.imageUrl;
+    image.alt = `Image for ${item.text}`;
+    image.addEventListener("error", () => image.remove(), { once: true });
+    container.append(image);
+  }
+
+  if (item.itemPrice) {
+    const price = document.createElement("p");
+    price.textContent = `$${item.itemPrice}`;
+    container.append(price);
+  }
+
+  if (item.itemLink && isSafeImageUrl(item.itemLink)) {
+    const link = document.createElement("a");
+    link.href = item.itemLink;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = "View item online";
+    container.append(link);
+  }
+
   const close = document.createElement("button");
   close.type = "button";
   close.className = "secondary cancel";   // your existing click handler already closes the pop-up for "cancel"
