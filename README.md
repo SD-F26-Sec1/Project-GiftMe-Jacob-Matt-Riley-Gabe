@@ -2,8 +2,9 @@
 
 1. Sign in with email and password, **or** continue as a guest
 2. Create an empty wishlist
-3. Add entries (plain text for now)
+3. Add entries (Item name, photo, price, etc).
 4. Share the wishlist with a link; anyone with the link sees it live, read-only
+5. Add other users with email accounts as friends, keep track of their wishlists
 
 **Stack:** HTML/CSS/JavaScript bundled with **Vite**, with **Firebase** (Google's hosted backend) providing sign-in and the database.
 
@@ -23,7 +24,7 @@ giftme/
 └── README.md
 ```
 
-Run `npm install` once, then `npm run dev` to work locally. Run `npm run build` to generate the production site in `dist/`; Firebase Hosting deploys that directory.
+Development: Run `npm install` once, then `npm run dev` to work locally. Run `npm run build` to generate the production site in `dist/`; Firebase Hosting deploys that directory.
 
 ---
 
@@ -81,13 +82,12 @@ In Firestore: `lists/{listId}` documents, each with an `items` subcollection.
 
 ---
 
-## Known limits of this proof of concept
+## Known limits
 
-- Items are plain text, with no links, prices, or images.
 - You can remove items, but can't delete or rename whole wishlists (deleting a list from the browser wouldn't remove its items).
 - One owner per list. Anyone with the link can view; only the creator can edit.
 - A guest who signs out, clears browser data, or switches devices loses access to their lists. That's why the **Create account** button exists.
-- Firebase's free tier has usage limits that can change, so check the current pricing page. A class demo won't come close.
+- Firebase's free tier has usage limits that can change
 
 ## Where this can grow (matches the project proposal)
 
@@ -99,15 +99,14 @@ In Firestore: `lists/{listId}` documents, each with an `items` subcollection.
 | Fetch product info from a URL | Needs a small server-side function (Firebase Cloud Functions, which requires the paid Blaze plan, though usage at this scale is typically pennies) |
 | Amazon / Steam / console wishlist import | Same: server-side, and some of these services have no public API |
 | PWA (installable) | Add a `manifest.json` and a service worker, both static files |
-| TypeScript | Rename `app.js` to `app.ts` and add a build step (Vite); do this once the features settle |
 
 ## Troubleshooting
 
 | Symptom | Fix |
 |---|---|
 | Yellow "Firebase isn't connected yet" box | `docs/firebase-config.js` still has `PASTE_...` values |
-| Blank page, red errors in the browser console | You opened `index.html` by double-clicking. Use the local server in Step 2 |
-| "That sign-in method isn't turned on yet" | Step 1.4: enable Email/Password and Anonymous |
-| "Missing or insufficient permissions" | Step 1.6: rules not published, or the Firestore database doesn't exist yet |
+| Blank page, red errors in the browser console | You opened `index.html` |
+| "That sign-in method isn't turned on yet" | enable Email/Password and Anonymous in Firebase Console |
+| "Missing or insufficient permissions" | Rules not published, or the Firestore database doesn't exist yet |
 | "This website's address isn't authorized" | Add the domain under Authentication → Settings → Authorized domains |
 | Works locally, fails after deploying | Same as the row above (GitHub Pages only) |
