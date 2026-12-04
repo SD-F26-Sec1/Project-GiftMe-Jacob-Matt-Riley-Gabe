@@ -49,6 +49,7 @@ erDiagram
   USER {
     string uid "created by Firebase Authentication"
     string email "absent for guests"
+    string[] friends "array of uids"
   }
   LIST {
     string id "auto-generated, unguessable, used in share link"
