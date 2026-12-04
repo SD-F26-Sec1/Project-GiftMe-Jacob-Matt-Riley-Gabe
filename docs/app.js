@@ -458,7 +458,7 @@ function showListView() {
       text.textContent = item.text;
       text.className = "clickable";
       text.addEventListener("click", () => openItemDetails(item));
-      if (item.itemLink) {
+      if (item.itemLink && isSafeImageUrl(item.itemLink)) {
         const link = document.createElement("a");
         link.href = item.itemLink;
         link.textContent = "Link";
@@ -525,6 +525,9 @@ function showListView() {
       ul.append(li);
     });
     show($("noItems"), items.length === 0);
+
+    const total = items.reduce((sum, i) => sum + (Number(i.itemPrice) || 0), 0);
+    $("listTotal").textContent = `${items.length} items · Total $${total.toFixed(2)}`;
   }
 
 // Open the pop-up showing one item's details
